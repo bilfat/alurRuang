@@ -310,7 +310,7 @@ export function Pagination({
             <select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="field tabular min-h-[36px] w-auto py-1 pr-7 pl-2.5 text-[13px]"
+              className="field tabular min-h-[44px] w-auto py-1 pr-7 pl-2.5 text-[16px] md:min-h-[36px] md:text-[13px]"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>

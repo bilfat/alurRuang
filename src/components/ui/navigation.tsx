@@ -91,7 +91,7 @@ export function FilterChip({
   return (
     <span
       className={[
-        'inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[var(--primary)]/30 bg-[var(--surface-selected)] py-1 pr-1.5 pl-3 text-[13px] leading-[18px] font-medium text-[var(--brand-800)]',
+        'inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[var(--primary)]/30 bg-[var(--surface-selected)] py-0.5 pr-0.5 pl-3 text-[13px] leading-[18px] font-medium text-[var(--brand-800)] md:min-h-[34px] md:gap-1.5 md:py-1 md:pr-1.5',
         className,
       ]
         .filter(Boolean)
@@ -103,7 +103,7 @@ export function FilterChip({
           type="button"
           onClick={onRemove}
           aria-label={removeLabel ?? `Hapus filter ${label}`}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--brand-800)] hover:bg-[var(--brand-100)]"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[var(--brand-800)] hover:bg-[var(--brand-100)] md:h-7 md:min-h-0 md:w-7 md:min-w-0"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>

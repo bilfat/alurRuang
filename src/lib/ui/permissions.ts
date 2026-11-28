@@ -44,7 +44,7 @@ const ROLE_PRESENTATION_MAP: Record<RoleCode, RolePresentation> = {
     label: 'Admin Kemahasiswaan Fakultas',
     shortLabel: 'Fakultas',
     tone: 'offer',
-    homePath: '/admin/faculty',
+    homePath: '/admin/fakultas',
   },
   SUPER_ADMIN: {
     code: 'SUPER_ADMIN',
@@ -74,13 +74,27 @@ export function hasAllowedAction(
   return Array.isArray(allowedActions) && allowedActions.includes(action);
 }
 
+function matchesPathPrefix(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
 export function canAccessRoutePrefix(role: RoleCode, pathname: string): boolean {
-  if (pathname.startsWith('/admin/ditmawa')) return role === 'DITMAWA';
-  if (pathname.startsWith('/admin/logas')) return role === 'LOGAS';
-  if (pathname.startsWith('/admin/faculty')) return role === 'FACULTY';
-  if (pathname.startsWith('/admin/super')) return role === 'SUPER_ADMIN';
-  if (pathname === '/admin' || pathname === '/admin/profile') {
+  if (
+    matchesPathPrefix(pathname, '/admin/login') ||
+    matchesPathPrefix(pathname, '/admin/aktivasi')
+  ) {
+    return true;
+  }
+  if (matchesPathPrefix(pathname, '/admin/ditmawa')) return role === 'DITMAWA';
+  if (matchesPathPrefix(pathname, '/admin/logas')) return role === 'LOGAS';
+  if (matchesPathPrefix(pathname, '/admin/fakultas')) return role === 'FACULTY';
+  if (matchesPathPrefix(pathname, '/admin/super')) return role === 'SUPER_ADMIN';
+  if (pathname === '/admin' || matchesPathPrefix(pathname, '/admin/profil')) {
     return role !== 'PUBLIC';
+  }
+  if (matchesPathPrefix(pathname, '/admin')) {
+    // Unknown /admin/* paths fail closed for PUBLIC (and unmapped admin namespaces)
+    return false;
   }
   return true;
 }

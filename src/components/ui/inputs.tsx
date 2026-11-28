@@ -581,14 +581,22 @@ export function SearchInput({
 }: SearchInputProps) {
   const autoId = React.useId();
   const id = providedId ?? autoId;
+  const onDebouncedRef = React.useRef(onDebouncedChange);
+  const lastEmittedRef = React.useRef(value);
 
   React.useEffect(() => {
-    if (!onDebouncedChange || debounceMs <= 0) return;
+    onDebouncedRef.current = onDebouncedChange;
+  }, [onDebouncedChange]);
+
+  React.useEffect(() => {
+    if (debounceMs <= 0) return;
+    if (value === lastEmittedRef.current) return;
     const timer = window.setTimeout(() => {
-      onDebouncedChange(value);
+      lastEmittedRef.current = value;
+      onDebouncedRef.current?.(value);
     }, debounceMs);
     return () => window.clearTimeout(timer);
-  }, [value, debounceMs, onDebouncedChange]);
+  }, [value, debounceMs]);
 
   return (
     <div className={['flex min-w-0 flex-col gap-1.5', containerClassName].filter(Boolean).join(' ')}>
@@ -625,8 +633,9 @@ export function SearchInput({
             type="button"
             aria-label={clearLabel}
             onClick={() => {
+              lastEmittedRef.current = '';
               onValueChange('');
-              onDebouncedChange?.('');
+              onDebouncedRef.current?.('');
             }}
             className="absolute right-0 flex h-[44px] w-[44px] items-center justify-center rounded-[var(--radius-md)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >

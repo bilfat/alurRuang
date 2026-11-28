@@ -139,7 +139,7 @@ export function KPICard({
             Belum diketahui
           </p>
         ) : (
-          <p className="tabular font-[var(--font-heading)] text-[28px] leading-[36px] font-bold tracking-[-0.025em] text-[var(--text-primary)] md:text-[32px] md:leading-[40px]">
+          <p className="tabular font-heading text-[28px] leading-[36px] font-bold tracking-[-0.025em] text-[var(--text-primary)] md:text-[32px] md:leading-[40px]">
             {formattedValue}
           </p>
         )}

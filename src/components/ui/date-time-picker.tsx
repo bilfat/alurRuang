@@ -61,26 +61,27 @@ export function DateTimePicker({
 
   return (
     <fieldset className={['min-w-0 border-0 p-0', className].filter(Boolean).join(' ')}>
-      <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
-        <legend className="p-0 text-[14px] leading-[20px] font-semibold text-[var(--text-primary)]">
-          {label}
-          {required ? (
-            <span className="ml-1 text-[var(--danger-fg)]" aria-hidden="true">
-              *
-            </span>
-          ) : null}
-        </legend>
-        <span className="text-[12px] font-medium text-[var(--text-secondary)]">
-          Zona waktu: WIB (Asia/Jakarta)
+      <legend className="float-left mb-1.5 w-full p-0 text-[14px] leading-[20px] font-semibold text-[var(--text-primary)]">
+        <span className="flex flex-wrap items-baseline justify-between gap-2">
+          <span>
+            {label}
+            {required ? (
+              <span className="ml-1 text-[var(--danger-fg)]" aria-hidden="true">
+                *
+              </span>
+            ) : null}
+          </span>
+          <span className="text-[12px] font-medium text-[var(--text-secondary)]">
+            Zona waktu: WIB (Asia/Jakarta)
+          </span>
         </span>
-      </div>
+      </legend>
 
       <div
-        className={
-          hasEndTime
-            ? 'grid grid-cols-1 gap-3 sm:grid-cols-3'
-            : 'grid grid-cols-1 gap-3 sm:grid-cols-2'
-        }
+        className={[
+          'clear-both grid grid-cols-1 gap-3',
+          hasEndTime ? 'sm:grid-cols-3' : 'sm:grid-cols-2',
+        ].join(' ')}
       >
         <div className="flex min-w-0 flex-col gap-1">
           <label
