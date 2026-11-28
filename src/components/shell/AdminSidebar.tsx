@@ -44,6 +44,7 @@ export interface AdminNavItem {
   href: string;
   icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
   exact?: boolean;
+  hasBadge?: boolean;
   badgeCount?: number;
 }
 
@@ -72,6 +73,7 @@ export function getAdminNavGroups(
             label: 'Pengajuan Surat',
             href: '/admin/ditmawa/pengajuan',
             icon: FileText,
+            hasBadge: true,
             badgeCount: counts?.pending_review_count,
           },
         ],
@@ -118,6 +120,7 @@ export function getAdminNavGroups(
             label: 'Pengajuan per Gedung',
             href: '/admin/logas/pengajuan',
             icon: Inbox,
+            hasBadge: true,
             badgeCount: actionableBooking,
           },
         ],
@@ -149,6 +152,7 @@ export function getAdminNavGroups(
             label: 'Konflik Jadwal',
             href: '/admin/logas/konflik',
             icon: CalendarX2,
+            hasBadge: true,
             badgeCount: counts?.active_conflicts_count,
           },
           {
@@ -180,6 +184,7 @@ export function getAdminNavGroups(
             label: 'Pengajuan Fakultas',
             href: '/admin/fakultas/pengajuan',
             icon: Inbox,
+            hasBadge: true,
             badgeCount: actionableFaculty,
           },
         ],
@@ -211,6 +216,7 @@ export function getAdminNavGroups(
             label: 'Konflik Jadwal',
             href: '/admin/fakultas/konflik',
             icon: CalendarX2,
+            hasBadge: true,
             badgeCount: counts?.active_conflicts_count,
           },
           {
@@ -237,6 +243,7 @@ export function getAdminNavGroups(
           label: 'Akun Petugas',
           href: '/admin/super/akun',
           icon: Users,
+          hasBadge: true,
           badgeCount: superCounts?.invited_accounts_count,
         },
         {
@@ -248,6 +255,7 @@ export function getAdminNavGroups(
           label: 'Hak Akses & Assignment',
           href: '/admin/super/assignment',
           icon: ShieldCheck,
+          hasBadge: true,
           badgeCount: superCounts?.orphan_buildings_count,
         },
         {
@@ -333,7 +341,9 @@ export function AdminSidebar() {
   const renderNavRow = (item: AdminNavItem) => {
     const active = isAdminRouteActive(pathname, item.href, item.exact);
     const Icon = item.icon;
-    const hasBadgeSlot = item.badgeCount !== undefined;
+    const hasBadgeSlot = Boolean(item.hasBadge);
+    const isBadgePending =
+      hasBadgeSlot && (countsLoading || item.badgeCount === undefined);
     const showBadge = typeof item.badgeCount === 'number' && item.badgeCount > 0;
 
     const linkNode = (
@@ -369,7 +379,7 @@ export function AdminSidebar() {
         </span>
 
         {!collapsed && hasBadgeSlot ? (
-          countsLoading ? (
+          isBadgePending ? (
             <Skeleton className="h-5 w-6 rounded-full" />
           ) : showBadge ? (
             <span className="tabular inline-flex min-w-[22px] items-center justify-center rounded-full bg-[var(--slate-200)] px-1.5 py-0.5 text-[11px] leading-[14px] font-semibold text-[var(--slate-800)]">

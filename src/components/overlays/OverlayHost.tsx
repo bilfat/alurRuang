@@ -135,6 +135,7 @@ export function OverlayHost() {
     useOverlay();
   const reduce = useReducedMotion();
   const [, forceUpdate] = React.useReducer((c: number) => c + 1, 0);
+  const contentRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     return subscribeOverlayRegistry(forceUpdate);
@@ -142,6 +143,25 @@ export function OverlayHost() {
 
   const entry = activeOverlay ? getOverlayRenderer(activeOverlay.type) : undefined;
   const isOpen = Boolean(activeOverlay && entry);
+  const activeKey = activeOverlay?.key ?? null;
+
+  // Preserve accessible focus inside dialog content across replaceOverlay swaps
+  // without overriding child modals that explicitly autofocus a safe control.
+  React.useEffect(() => {
+    if (!isOpen || activeKey === null) return;
+    const container = contentRef.current;
+    if (!container) return;
+    if (!container.contains(document.activeElement)) {
+      const firstFocusable = container.querySelector<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (firstFocusable) {
+        firstFocusable.focus();
+      } else {
+        container.focus();
+      }
+    }
+  }, [isOpen, activeKey]);
 
   const size: OverlaySize = entry?.meta.size ?? 'md';
   const mobileSheet = Boolean(entry?.meta.mobileSheet || size === 'viewer');
@@ -213,6 +233,8 @@ export function OverlayHost() {
                 onInteractOutside={handlePreventDismissIfPending}
               >
                 <motion.div
+                  ref={contentRef}
+                  tabIndex={-1}
                   key={activeOverlay.key}
                   initial={
                     reduce

@@ -8,6 +8,10 @@ import { useRouter } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import { api } from '@/lib/api';
 import { AlertBanner, Button } from '@/components/ui';
+import {
+  clearIntentionalLogout,
+  markIntentionalLogout,
+} from '@/components/shell/AdminSessionContext';
 import { useToast } from '../ToastContext';
 import {
   OverlayBody,
@@ -53,6 +57,7 @@ export function LogoutModal({
   const handleLogout = async () => {
     setErrorMessage(null);
     setPending(true);
+    markIntentionalLogout();
     try {
       await api.auth.logout();
       setPending(false);
@@ -65,6 +70,7 @@ export function LogoutModal({
       });
       router.replace('/admin/login');
     } catch {
+      clearIntentionalLogout();
       setPending(false);
       setErrorMessage('Gagal mengakhiri sesi. Silakan coba kembali.');
     }

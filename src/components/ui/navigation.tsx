@@ -119,10 +119,15 @@ export interface BreadcrumbItem {
 
 export interface BreadcrumbProps {
   items: BreadcrumbItem[];
+  onNavigate?: (href: string) => void;
   className?: string;
 }
 
-export function Breadcrumb({ items, className = '' }: BreadcrumbProps) {
+export function Breadcrumb({
+  items,
+  onNavigate,
+  className = '',
+}: BreadcrumbProps) {
   if (items.length === 0) return null;
 
   return (
@@ -156,6 +161,24 @@ export function Breadcrumb({ items, className = '' }: BreadcrumbProps) {
                 <Link
                   href={item.href}
                   title={item.label}
+                  onClick={
+                    onNavigate
+                      ? (event) => {
+                          if (
+                            event.defaultPrevented ||
+                            event.metaKey ||
+                            event.ctrlKey ||
+                            event.shiftKey ||
+                            event.altKey ||
+                            event.button !== 0
+                          ) {
+                            return;
+                          }
+                          event.preventDefault();
+                          onNavigate(item.href!);
+                        }
+                      : undefined
+                  }
                   className="max-w-[200px] truncate text-[var(--text-secondary)] no-underline hover:text-[var(--primary)] hover:underline"
                 >
                   {item.label}

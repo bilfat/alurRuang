@@ -141,7 +141,14 @@ export function AdminTopbar() {
 
         {/* Desktop breadcrumb */}
         <div className="hidden min-w-0 md:block">
-          <Breadcrumb items={breadcrumbs} />
+          <Breadcrumb
+            items={breadcrumbs}
+            onNavigate={(href) => {
+              guardNavigation(() => {
+                router.push(href);
+              });
+            }}
+          />
         </div>
 
         {/* Mobile compact back + current title */}

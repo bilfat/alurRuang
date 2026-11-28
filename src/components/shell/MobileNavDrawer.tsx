@@ -212,7 +212,9 @@ export function MobileNavDrawer({
                   item.exact,
                 );
                 const Icon = item.icon;
-                const hasBadgeSlot = item.badgeCount !== undefined;
+                const hasBadgeSlot = Boolean(item.hasBadge);
+                const isBadgePending =
+                  hasBadgeSlot && (countsLoading || item.badgeCount === undefined);
                 const showBadge =
                   typeof item.badgeCount === 'number' && item.badgeCount > 0;
                 return (
@@ -242,7 +244,7 @@ export function MobileNavDrawer({
                     </span>
 
                     {hasBadgeSlot ? (
-                      countsLoading ? (
+                      isBadgePending ? (
                         <Skeleton className="h-5 w-6 rounded-full" />
                       ) : showBadge ? (
                         <span className="tabular inline-flex min-w-[22px] items-center justify-center rounded-full bg-[var(--slate-200)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--slate-800)]">

@@ -36,14 +36,30 @@ export default function AdminProfilePage() {
   const { toast } = useToast();
 
   const [fullName, setFullName] = React.useState(account?.full_name ?? '');
+  const [loadedVersion, setLoadedVersion] = React.useState<number>(
+    account?.version ?? 1,
+  );
   const [nameError, setNameError] = React.useState<string | null>(null);
   const [bannerError, setBannerError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
 
-  // Keep form synced when account reloads cleanly
+  const initializedAccountIdRef = React.useRef<string | null>(
+    account?.id ?? null,
+  );
+  const pendingExplicitReloadRef = React.useRef(false);
+
+  // Sync fullName & loadedVersion ONLY on initial mount / account switch or explicit reload,
+  // never wiping unsaved edits when background DB updates emit a fresh account reference.
   React.useEffect(() => {
-    if (account) {
+    if (!account) return;
+    if (
+      initializedAccountIdRef.current !== account.id ||
+      pendingExplicitReloadRef.current
+    ) {
+      initializedAccountIdRef.current = account.id;
+      pendingExplicitReloadRef.current = false;
       setFullName(account.full_name);
+      setLoadedVersion(account.version);
       setIsDirty(false);
     }
   }, [account, setIsDirty]);
@@ -128,10 +144,12 @@ export default function AdminProfilePage() {
     setSaving(true);
 
     try {
-      await api.auth.updateProfile({
+      const updated = await api.auth.updateProfile({
         full_name: cleaned,
-        expected_version: account.version,
+        expected_version: loadedVersion,
       });
+      setFullName(updated.data.full_name);
+      setLoadedVersion(updated.version);
       setIsDirty(false);
       await refreshSession();
       toast({
@@ -146,6 +164,7 @@ export default function AdminProfilePage() {
             title: 'Data profil telah berubah',
             message: err.message,
             onReload: async () => {
+              pendingExplicitReloadRef.current = true;
               await refreshSession();
             },
           });

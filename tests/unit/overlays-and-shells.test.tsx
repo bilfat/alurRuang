@@ -22,19 +22,23 @@ import { PublicNavbar } from '@/components/shell/PublicNavbar';
 import { PublicFooter } from '@/components/shell/PublicFooter';
 import { getAdminNavGroups } from '@/components/shell/AdminSidebar';
 import { MobileFilterDrawer } from '@/components/shell/MobileFilterDrawer';
+import { AdminSessionProvider } from '@/components/shell/AdminSessionContext';
+import { Breadcrumb } from '@/components/ui/navigation';
+import { api } from '@/lib/api';
 import AdminActivationPage from '@/app/admin/(auth)/aktivasi/page';
 
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
+const mockRouter = {
+  push: mockPush,
+  replace: mockReplace,
+  back: vi.fn(),
+  refresh: vi.fn(),
+};
 let mockPathname = '/';
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({
-    push: mockPush,
-    replace: mockReplace,
-    back: vi.fn(),
-    refresh: vi.fn(),
-  }),
+  useRouter: () => mockRouter,
   usePathname: () => mockPathname,
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -128,14 +132,16 @@ describe('OverlayHost, non-stacking modals, focus safety, and QA bootstrap', () 
     expect(await screen.findByText('Verifikasi akses privat')).toBeInTheDocument();
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
 
-    // Swap to AccessHelpModal without stacking
+    // Swap to AccessHelpModal without stacking and keep focus inside dialog (never document.body)
     fireEvent.click(
       screen.getByRole('button', {
         name: /Lupa atau kehilangan kode akses privat/i,
       }),
     );
     expect(await screen.findByText('Bantuan akses pengajuan')).toBeInTheDocument();
-    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    const dialogsAfterSwap = screen.getAllByRole('dialog');
+    expect(dialogsAfterSwap).toHaveLength(1);
+    expect(dialogsAfterSwap[0]!.contains(document.activeElement)).toBe(true);
 
     // Return back to GuestVerifyModal
     fireEvent.click(screen.getByRole('button', { name: 'Kembali' }));
@@ -324,11 +330,123 @@ describe('Public & Admin shells, MobileFilterDrawer, and A02 hash token strippin
     expect(screen.queryByText(/\b(P01|M30|A01|S01)\b/)).not.toBeInTheDocument();
   });
 
-  it('produces complete role-scoped AdminSidebar nav groups for all 4 roles', () => {
-    expect(getAdminNavGroups('DITMAWA', null, null).flatMap((g) => g.items)).toHaveLength(5);
-    expect(getAdminNavGroups('LOGAS', null, null).flatMap((g) => g.items)).toHaveLength(7);
-    expect(getAdminNavGroups('FACULTY', null, null).flatMap((g) => g.items)).toHaveLength(7);
-    expect(getAdminNavGroups('SUPER_ADMIN', null, null).flatMap((g) => g.items)).toHaveLength(7);
+  it('produces complete role-scoped AdminSidebar nav groups with explicit hasBadge flags for skeletons', () => {
+    const ditmawaItems = getAdminNavGroups('DITMAWA', null, null).flatMap((g) => g.items);
+    const logasItems = getAdminNavGroups('LOGAS', null, null).flatMap((g) => g.items);
+    const facultyItems = getAdminNavGroups('FACULTY', null, null).flatMap((g) => g.items);
+    const superItems = getAdminNavGroups('SUPER_ADMIN', null, null).flatMap((g) => g.items);
+
+    expect(ditmawaItems).toHaveLength(5);
+    expect(logasItems).toHaveLength(7);
+    expect(facultyItems).toHaveLength(7);
+    expect(superItems).toHaveLength(7);
+
+    // Explicit hasBadge remains true even when counts are null (loading/scope switch)
+    expect(ditmawaItems.filter((i) => i.hasBadge)).toHaveLength(1);
+    expect(logasItems.filter((i) => i.hasBadge)).toHaveLength(2);
+    expect(facultyItems.filter((i) => i.hasBadge)).toHaveLength(2);
+    expect(superItems.filter((i) => i.hasBadge)).toHaveLength(2);
+  });
+
+  it('invokes Breadcrumb onNavigate interceptor for dirty-guard navigation', () => {
+    const onNavigate = vi.fn();
+    render(
+      <Breadcrumb
+        items={[
+          { label: 'LOGAS/ASUS', href: '/admin/logas' },
+          { label: 'Gedung', href: '/admin/logas/gedung' },
+          { label: 'Detail' },
+        ]}
+        onNavigate={onNavigate}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: 'Gedung' }));
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(onNavigate).toHaveBeenCalledWith('/admin/logas/gedung');
+  });
+
+  it('redirects zero-scope LOGAS officer on /admin/logas to /403 while allowing /admin/profil', async () => {
+    const zeroScopeLogas = {
+      id: 'acc-logas-empty',
+      full_name: 'Petugas Tanpa Gedung',
+      email: 'kosong@simulasi.alurruang.id',
+      role: 'LOGAS' as const,
+      is_active: true,
+      activation_pending: false,
+      assignment: {
+        id: 'asg-empty',
+        admin_account_id: 'acc-logas-empty',
+        role: 'LOGAS' as const,
+        unit_ids: ['unit-logas'],
+        building_ids: [],
+        can_create_public_buildings: false,
+        version: 1,
+        updated_at: new Date().toISOString(),
+      },
+      version: 1,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    const getMeSpy = vi.spyOn(api.auth, 'getMe').mockResolvedValue({
+      data: zeroScopeLogas,
+      version: 1,
+      allowed_actions: [],
+    });
+    const listBuildingsSpy = vi.spyOn(api.admin, 'listBuildings').mockResolvedValue({
+      items: [],
+      page: 1,
+      page_size: 20,
+      total: 0,
+    });
+    const getOverviewSpy = vi.spyOn(api.admin, 'getOverview').mockResolvedValue({
+      role: 'LOGAS',
+      pending_review_count: 0,
+      revision_required_count: 0,
+      confirmed_upcoming_count: 0,
+      active_conflicts_count: 0,
+      cancellation_requests_count: 0,
+      active_rooms_count: 0,
+      active_buildings_count: 0,
+      pre_submit_aggregate_count: 0,
+    });
+
+    try {
+      mockPathname = '/admin/logas';
+      const { unmount } = render(
+        <ClientBootstrap>
+          <AdminSessionProvider>
+            <div>Konten Logas</div>
+          </AdminSessionProvider>
+        </ClientBootstrap>,
+      );
+
+      await waitFor(() => {
+        expect(mockReplace).toHaveBeenCalledWith('/403');
+      });
+
+      unmount();
+      mockReplace.mockReset();
+
+      mockPathname = '/admin/profil';
+      render(
+        <ClientBootstrap>
+          <AdminSessionProvider>
+            <div>Konten Profil</div>
+          </AdminSessionProvider>
+        </ClientBootstrap>,
+      );
+
+      await waitFor(() => {
+        expect(getMeSpy).toHaveBeenCalledTimes(2);
+      });
+      expect(mockReplace).not.toHaveBeenCalledWith('/403');
+    } finally {
+      getMeSpy.mockRestore();
+      listBuildingsSpy.mockRestore();
+      getOverviewSpy.mockRestore();
+    }
   });
 
   it('invokes MobileFilterDrawer Apply, Reset, and Cancel cleanly', async () => {
@@ -356,7 +474,7 @@ describe('Public & Admin shells, MobileFilterDrawer, and A02 hash token strippin
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it('strips #token=... from window.location.hash immediately on A02 mount without displaying token', async () => {
+  it('strips #token=... from window.location.hash immediately on A02 mount even under React.StrictMode', async () => {
     window.history.replaceState(
       null,
       '',
@@ -364,9 +482,11 @@ describe('Public & Admin shells, MobileFilterDrawer, and A02 hash token strippin
     );
 
     render(
-      <ClientBootstrap>
-        <AdminActivationPage />
-      </ClientBootstrap>,
+      <React.StrictMode>
+        <ClientBootstrap>
+          <AdminActivationPage />
+        </ClientBootstrap>
+      </React.StrictMode>,
     );
 
     await waitFor(() => {
@@ -375,6 +495,9 @@ describe('Public & Admin shells, MobileFilterDrawer, and A02 hash token strippin
     expect(
       screen.getByRole('heading', { name: /Aktivasi & Atur Kata Sandi Petugas/i }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Tautan aktivasi tidak valid/i),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByText(/secret-one-time-token-xyz/i),
     ).not.toBeInTheDocument();

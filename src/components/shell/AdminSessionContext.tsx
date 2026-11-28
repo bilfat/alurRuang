@@ -47,6 +47,46 @@ const AdminSessionContext = React.createContext<AdminSessionContextValue | null>
   null,
 );
 
+// Tracks an intentional user-initiated logout so concurrent subscribeDb refreshes
+// triggered by api.auth.logout() do not emit a duplicate session-expired toast or ?next= redirect.
+let intentionalLogoutInProgress = false;
+
+export function markIntentionalLogout(): void {
+  intentionalLogoutInProgress = true;
+}
+
+export function clearIntentionalLogout(): void {
+  intentionalLogoutInProgress = false;
+}
+
+function isMissingRequiredScopeForPath(
+  account: AdminAccount,
+  pathname: string,
+): boolean {
+  const isLogasPath =
+    pathname === '/admin/logas' || pathname.startsWith('/admin/logas/');
+  if (
+    isLogasPath &&
+    account.role === 'LOGAS' &&
+    account.assignment.building_ids.length === 0 &&
+    !account.assignment.can_create_public_buildings
+  ) {
+    return true;
+  }
+
+  const isFacultyPath =
+    pathname === '/admin/fakultas' || pathname.startsWith('/admin/fakultas/');
+  if (
+    isFacultyPath &&
+    account.role === 'FACULTY' &&
+    account.assignment.unit_ids.length === 0
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 export function AdminSessionProvider({
   children,
 }: {
@@ -82,6 +122,21 @@ export function AdminSessionProvider({
   const activeBuildingRef = React.useRef(activeBuildingId);
   const activeFacultyRef = React.useRef(activeFacultyId);
   const handledAuthFailureRef = React.useRef(false);
+  const mountedRef = React.useRef(true);
+  const reqSeqRef = React.useRef(0);
+  const countsSeqRef = React.useRef(0);
+  const routerRef = React.useRef(router);
+
+  React.useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
+
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   React.useEffect(() => {
     isDirtyRef.current = isDirty;
@@ -117,6 +172,7 @@ export function AdminSessionProvider({
       buildingId: string | null,
       facultyId: string | null,
     ) => {
+      const countsSeq = ++countsSeqRef.current;
       setCountsLoading(true);
       try {
         if (currentAccount.role === 'SUPER_ADMIN') {
@@ -124,6 +180,7 @@ export function AdminSessionProvider({
             api.admin.getOverview(),
             api.super.getOverview(),
           ]);
+          if (!mountedRef.current || countsSeq !== countsSeqRef.current) return;
           setCounts(overview);
           setSuperCounts({
             orphan_buildings_count: superOverview.orphan_buildings_count,
@@ -134,30 +191,48 @@ export function AdminSessionProvider({
             building_id: buildingId ?? undefined,
             unit_id: facultyId ?? undefined,
           });
+          if (!mountedRef.current || countsSeq !== countsSeqRef.current) return;
           setCounts(overview);
           setSuperCounts(null);
         }
       } catch {
+        if (!mountedRef.current || countsSeq !== countsSeqRef.current) return;
         setCounts(null);
         setSuperCounts(null);
       } finally {
-        setCountsLoading(false);
+        if (mountedRef.current && countsSeq === countsSeqRef.current) {
+          setCountsLoading(false);
+        }
       }
     },
     [],
   );
 
   const refreshSession = React.useCallback(async () => {
+    if (intentionalLogoutInProgress) return;
+    const seq = ++reqSeqRef.current;
+
     try {
       const meRes = await api.auth.getMe();
+      if (
+        !mountedRef.current ||
+        seq !== reqSeqRef.current ||
+        intentionalLogoutInProgress
+      ) {
+        return;
+      }
+
       const liveAccount = meRes.data;
       handledAuthFailureRef.current = false;
       setAccount(liveAccount);
 
-      // Enforce route prefix authorization immediately
-      if (!canAccessRoutePrefix(liveAccount.role, pathname)) {
+      // Enforce route prefix and zero-scope authorization immediately
+      if (
+        !canAccessRoutePrefix(liveAccount.role, pathname) ||
+        isMissingRequiredScopeForPath(liveAccount, pathname)
+      ) {
         setLoading(false);
-        router.replace('/403');
+        routerRef.current.replace('/403');
         return;
       }
 
@@ -167,6 +242,13 @@ export function AdminSessionProvider({
 
       if (liveAccount.role === 'LOGAS') {
         const bldRes = await api.admin.listBuildings({ status: 'all' });
+        if (
+          !mountedRef.current ||
+          seq !== reqSeqRef.current ||
+          intentionalLogoutInProgress
+        ) {
+          return;
+        }
         setAssignedBuildings(bldRes.items);
         setAssignedFaculties([]);
         if (
@@ -188,6 +270,13 @@ export function AdminSessionProvider({
         setAssignedFaculties(faculties);
 
         const bldRes = await api.admin.listBuildings({ status: 'all' });
+        if (
+          !mountedRef.current ||
+          seq !== reqSeqRef.current ||
+          intentionalLogoutInProgress
+        ) {
+          return;
+        }
         setAssignedBuildings(bldRes.items);
 
         if (
@@ -208,6 +297,8 @@ export function AdminSessionProvider({
       setLoading(false);
       await loadCounts(liveAccount, nextBuildingId, nextFacultyId);
     } catch (err: unknown) {
+      if (!mountedRef.current || seq !== reqSeqRef.current) return;
+
       setAccount(null);
       setCounts(null);
       setSuperCounts(null);
@@ -215,6 +306,10 @@ export function AdminSessionProvider({
       setAssignedFaculties([]);
       setLoading(false);
       setCountsLoading(false);
+
+      if (intentionalLogoutInProgress) {
+        return;
+      }
 
       if (isApiError(err) && err.status === 401) {
         if (!handledAuthFailureRef.current) {
@@ -229,13 +324,13 @@ export function AdminSessionProvider({
           const nextQuery = safeNext
             ? `?next=${encodeURIComponent(safeNext)}`
             : '';
-          router.replace(`/admin/login${nextQuery}`);
+          routerRef.current.replace(`/admin/login${nextQuery}`);
         }
       } else if (isApiError(err) && err.status === 403) {
-        router.replace('/403');
+        routerRef.current.replace('/403');
       }
     }
-  }, [pathname, router, closeOverlay, toast, loadCounts]);
+  }, [pathname, closeOverlay, toast, loadCounts]);
 
   React.useEffect(() => {
     void refreshSession();

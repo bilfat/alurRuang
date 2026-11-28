@@ -16,10 +16,38 @@ import {
   PanelsTopLeft,
 } from 'lucide-react';
 import { api, isApiError } from '@/lib/api';
-import { canAccessRoutePrefix, getRoleHomePath } from '@/lib/ui/permissions';
+import { canAccessRoutePrefix } from '@/lib/ui/permissions';
 import { sanitizeNextPath } from '@/lib/ui/safe-redirect';
+import type { AdminAccount } from '@/types/domain';
 import { AlertBanner, Button, Skeleton, TextInput } from '@/components/ui';
 import { useOverlay } from '@/components/overlays/OverlayContext';
+import { clearIntentionalLogout } from '@/components/shell/AdminSessionContext';
+
+function resolvePostLoginDestination(
+  account: AdminAccount,
+  safeNext: string | null,
+): string {
+  if (!safeNext || !canAccessRoutePrefix(account.role, safeNext)) {
+    return '/admin';
+  }
+  // Always route through /admin (A04) if an operational role lacks required scope
+  // unless they explicitly targeted /admin/profil.
+  const isProfile =
+    safeNext === '/admin/profil' || safeNext.startsWith('/admin/profil/');
+  if (!isProfile) {
+    if (
+      account.role === 'LOGAS' &&
+      account.assignment.building_ids.length === 0 &&
+      !account.assignment.can_create_public_buildings
+    ) {
+      return '/admin';
+    }
+    if (account.role === 'FACULTY' && account.assignment.unit_ids.length === 0) {
+      return '/admin';
+    }
+  }
+  return safeNext;
+}
 
 function AdminLoginForm() {
   const router = useRouter();
@@ -45,19 +73,15 @@ function AdminLoginForm() {
 
   const passwordInputId = React.useId();
 
-  // Redirect authenticated officers away from login page to their safe destination
+  // Redirect authenticated officers away from login page via A04 or safe next
   React.useEffect(() => {
+    clearIntentionalLogout();
     let active = true;
     api.auth
       .getMe()
       .then((res) => {
         if (!active) return;
-        const acc = res.data;
-        const target =
-          safeNext && canAccessRoutePrefix(acc.role, safeNext)
-            ? safeNext
-            : getRoleHomePath(acc.role);
-        router.replace(target);
+        router.replace(resolvePostLoginDestination(res.data, safeNext));
       })
       .catch(() => {
         if (active) setCheckingSession(false);
@@ -87,15 +111,12 @@ function AdminLoginForm() {
     setSubmitting(true);
 
     try {
+      clearIntentionalLogout();
       const res = await api.auth.login({
         email: cleanEmail,
         password,
       });
-      const target =
-        safeNext && canAccessRoutePrefix(res.account.role, safeNext)
-          ? safeNext
-          : res.redirect_to;
-      router.replace(target);
+      router.replace(resolvePostLoginDestination(res.account, safeNext));
     } catch (err: unknown) {
       setSubmitting(false);
       if (isApiError(err)) {

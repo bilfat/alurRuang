@@ -51,8 +51,12 @@ export default function AdminActivationPage() {
   const [bannerError, setBannerError] = React.useState<string | null>(null);
 
   const baseId = React.useId();
+  const consumedHashRef = React.useRef(false);
 
   React.useEffect(() => {
+    if (consumedHashRef.current) return;
+    consumedHashRef.current = true;
+
     const extracted = extractFragmentToken();
     if (window.location.hash) {
       window.history.replaceState(
