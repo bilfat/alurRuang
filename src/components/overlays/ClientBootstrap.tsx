@@ -1,0 +1,98 @@
+'use client';
+
+// Client bootstrap mounted inside root Server Component layout:
+// provides ToastProvider, OverlayProvider, OverlayHost, registers the 12 core modals + M30,
+// and installs DevTools QA hooks once on mount.
+// PRD Ref: M01, M02, M05, M06, M07, M17, M20, M23, M25, M27, M28, M30, M31; Design Ref: §4.3, §13
+
+import * as React from 'react';
+import { registerQaHooks } from '@/lib/engine/test-hooks';
+import { MobileNavDrawer } from '@/components/shell/MobileNavDrawer';
+import { OverlayProvider } from './OverlayContext';
+import { OverlayHost } from './OverlayHost';
+import { registerOverlayRenderer } from './registry';
+import { ToastProvider } from './ToastContext';
+import { AccessHelpModal } from './modals/AccessHelpModal';
+import { ChangePasswordModal } from './modals/ChangePasswordModal';
+import { ConflictWarningModal } from './modals/ConflictWarningModal';
+import { DeactivateConfirmModal } from './modals/DeactivateConfirmModal';
+import { DirtyGuardModal } from './modals/DirtyGuardModal';
+import { DocumentViewerModal } from './modals/DocumentViewerModal';
+import { FileReplaceModal } from './modals/FileReplaceModal';
+import { GuestVerifyModal } from './modals/GuestVerifyModal';
+import { LogoutModal } from './modals/LogoutModal';
+import { PolicyDiffModal } from './modals/PolicyDiffModal';
+import { ReadonlyReferenceModal } from './modals/ReadonlyReferenceModal';
+import { StaleConflictModal } from './modals/StaleConflictModal';
+
+let coreRegistered = false;
+
+export function registerCoreOverlays(): void {
+  if (coreRegistered) return;
+  coreRegistered = true;
+
+  registerOverlayRenderer('document-viewer', DocumentViewerModal, {
+    size: 'viewer',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('conflict-warning', ConflictWarningModal, {
+    size: 'md',
+  });
+  registerOverlayRenderer('guest-verify', GuestVerifyModal, {
+    size: 'sm',
+  });
+  registerOverlayRenderer('access-help', AccessHelpModal, {
+    size: 'md',
+  });
+  registerOverlayRenderer('logout', LogoutModal, {
+    size: 'sm',
+  });
+  registerOverlayRenderer('deactivate-confirm', DeactivateConfirmModal, {
+    size: 'md',
+  });
+  registerOverlayRenderer('stale-conflict', StaleConflictModal, {
+    size: 'md',
+  });
+  registerOverlayRenderer('dirty-guard', DirtyGuardModal, {
+    size: 'sm',
+  });
+  registerOverlayRenderer('file-replace', FileReplaceModal, {
+    size: 'md',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('change-password', ChangePasswordModal, {
+    size: 'sm',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('readonly-reference', ReadonlyReferenceModal, {
+    size: 'lg',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('policy-diff', PolicyDiffModal, {
+    size: 'lg',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('mobile-nav', MobileNavDrawer, {
+    size: 'sm',
+    resolvePresentation: (props) =>
+      props.variant === 'admin' ? 'drawer-left' : 'drawer-right',
+  });
+}
+
+// Register core overlays at module evaluation so first client render can immediately open any core modal.
+registerCoreOverlays();
+
+export function ClientBootstrap({ children }: { children: React.ReactNode }) {
+  React.useEffect(() => {
+    registerQaHooks();
+  }, []);
+
+  return (
+    <ToastProvider>
+      <OverlayProvider>
+        {children}
+        <OverlayHost />
+      </OverlayProvider>
+    </ToastProvider>
+  );
+}

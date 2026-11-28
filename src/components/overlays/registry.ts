@@ -1,0 +1,260 @@
+'use client';
+
+// Extensible typed overlay registry so core and domain modals register cleanly
+// without modifying OverlayHost core logic.
+// PRD Ref: M01–M38; Design Ref: §4.3, §13
+
+import type * as React from 'react';
+import type { KeyValueItem } from '@/components/ui/cards';
+import type { StatusTone } from '@/types/domain';
+
+export type OverlaySize =
+  | 'xs'
+  | 'sm'
+  | 'md'
+  | 'lg'
+  | 'xl'
+  | 'viewer'
+  | 'drawer';
+
+export type OverlayPresentation = 'dialog' | 'drawer-left' | 'drawer-right';
+
+// --- Core Modal Prop Contracts (PRD Ref: M01, M02, M05, M06, M07, M17, M20, M23, M25, M27, M28, M30, M31) ---
+
+export type DocumentViewerModalProps =
+  | {
+      mode: 'public-photo';
+      title: string;
+      subtitle?: string;
+      src: string;
+      alt: string;
+    }
+  | {
+      mode: 'private-document';
+      documentId: string;
+      title?: string;
+      documentType?: string;
+      version?: number;
+      filename?: string;
+    };
+
+export interface ConflictWarningModalProps {
+  variant: 'POTENTIAL' | 'SLOT_UNAVAILABLE';
+  roomName: string;
+  buildingName?: string;
+  startIso: string;
+  endIso: string;
+  pendingCount?: number;
+  explanation?: string;
+  onProceed?: () => void;
+  onChooseOther?: () => void;
+  onViewAlternatives?: () => void;
+}
+
+export interface GuestVerifyModalProps {
+  applicationId?: string;
+  referenceHint?: string;
+  redirectToDetail?: boolean;
+  onVerified?: (result: {
+    application_id: string;
+    reference: string;
+    expires_at: string;
+  }) => void;
+}
+
+export interface AccessHelpModalProps {
+  mode: 'guest' | 'admin';
+  returnTo?: {
+    type: string;
+    props?: Record<string, unknown>;
+  };
+}
+
+export interface LogoutModalProps {
+  isDirty?: boolean;
+  onLoggedOut?: () => void;
+}
+
+export interface DeactivateDependencyItem {
+  label: string;
+  count?: number;
+  blocking?: boolean;
+}
+
+export interface DeactivateConfirmModalProps {
+  entityLabel: string;
+  entityName: string;
+  actionLabel?: string;
+  title?: string;
+  description?: string;
+  dependencies?: DeactivateDependencyItem[];
+  requireReason?: boolean;
+  reasonLabel?: string;
+  reasonPlaceholder?: string;
+  onConfirm: (reason: string) => Promise<void> | void;
+}
+
+export interface StaleConflictDeltaItem {
+  label: string;
+  before?: string;
+  after?: string;
+}
+
+export interface StaleConflictModalProps {
+  title?: string;
+  message?: string;
+  deltaItems?: StaleConflictDeltaItem[];
+  reloadLabel?: string;
+  backLabel?: string;
+  onReload: () => Promise<void> | void;
+  onBack?: () => void;
+}
+
+export interface DirtyGuardModalProps {
+  title?: string;
+  message?: string;
+  stayLabel?: string;
+  leaveLabel?: string;
+  onConfirmLeave: () => void;
+  onStay?: () => void;
+}
+
+export interface FileReplaceModalProps {
+  fileLabel: string;
+  currentFilename: string;
+  currentVersion?: number;
+  currentSizeBytes?: number;
+  allowedMimeTypes?: string[];
+  maxSizeMb?: number;
+  allowRemove?: boolean;
+  onReplace: (file: File) => Promise<void> | void;
+  onRemove?: () => Promise<void> | void;
+}
+
+export interface ChangePasswordModalProps {
+  onSuccess?: () => void;
+}
+
+export interface ReadonlyReferenceAction {
+  label: string;
+  href?: string;
+  onClick?: () => void;
+  variant?: 'primary' | 'secondary';
+}
+
+export interface ReadonlyReferenceModalProps {
+  mode: 'facility' | 'historical-decision';
+  title: string;
+  subtitle?: string;
+  badges?: Array<{ label: string; tone: StatusTone }>;
+  items: KeyValueItem[];
+  photoUrl?: string | null;
+  photoAlt?: string | null;
+  notice?: string;
+  actions?: ReadonlyReferenceAction[];
+}
+
+export interface PolicyDiffRow {
+  field: string;
+  before: string;
+  after: string;
+}
+
+export interface PolicyDiffModalProps {
+  title?: string;
+  description?: string;
+  effectiveAt?: string;
+  diffs: PolicyDiffRow[];
+  dependencies?: string[];
+  requireReason?: boolean;
+  reasonLabel?: string;
+  confirmLabel?: string;
+  onConfirm: (reason: string) => Promise<void> | void;
+}
+
+export interface MobileNavDrawerProps {
+  variant: 'public' | 'admin';
+  pathname?: string;
+  adminData?: import('@/components/shell/MobileNavDrawer').MobileAdminDrawerData;
+}
+
+export interface CoreOverlayPropsMap {
+  'document-viewer': DocumentViewerModalProps;
+  'conflict-warning': ConflictWarningModalProps;
+  'guest-verify': GuestVerifyModalProps;
+  'access-help': AccessHelpModalProps;
+  logout: LogoutModalProps;
+  'deactivate-confirm': DeactivateConfirmModalProps;
+  'stale-conflict': StaleConflictModalProps;
+  'dirty-guard': DirtyGuardModalProps;
+  'file-replace': FileReplaceModalProps;
+  'change-password': ChangePasswordModalProps;
+  'readonly-reference': ReadonlyReferenceModalProps;
+  'policy-diff': PolicyDiffModalProps;
+  'mobile-nav': MobileNavDrawerProps;
+}
+
+export type CoreOverlayType = keyof CoreOverlayPropsMap;
+
+export interface OverlayInjectedProps {
+  close: () => void;
+  replace: (type: string, props?: Record<string, unknown>) => void;
+  setPending: (pending: boolean) => void;
+  pending: boolean;
+}
+
+export type OverlayRendererComponent<TProps = Record<string, unknown>> =
+  React.ComponentType<TProps & OverlayInjectedProps>;
+
+export interface OverlayRendererMeta {
+  size?: OverlaySize;
+  presentation?: OverlayPresentation;
+  mobileSheet?: boolean;
+  resolvePresentation?: (
+    props: Record<string, unknown>,
+  ) => OverlayPresentation | undefined;
+}
+
+export interface RegisteredOverlayEntry {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  Component: OverlayRendererComponent<any>;
+  meta: OverlayRendererMeta;
+}
+
+const registry = new Map<string, RegisteredOverlayEntry>();
+const registryListeners = new Set<() => void>();
+
+export function registerOverlayRenderer<K extends CoreOverlayType>(
+  type: K,
+  Component: OverlayRendererComponent<CoreOverlayPropsMap[K]>,
+  meta?: OverlayRendererMeta,
+): void;
+export function registerOverlayRenderer<TProps = Record<string, unknown>>(
+  type: string,
+  Component: OverlayRendererComponent<TProps>,
+  meta?: OverlayRendererMeta,
+): void;
+export function registerOverlayRenderer(
+  type: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  Component: OverlayRendererComponent<any>,
+  meta: OverlayRendererMeta = {},
+): void {
+  registry.set(type, { Component, meta });
+  for (const listener of registryListeners) {
+    listener();
+  }
+}
+
+export function getOverlayRenderer(
+  type: string,
+): RegisteredOverlayEntry | undefined {
+  return registry.get(type);
+}
+
+export function subscribeOverlayRegistry(listener: () => void): () => void {
+  registryListeners.add(listener);
+  return () => {
+    registryListeners.delete(listener);
+  };
+}

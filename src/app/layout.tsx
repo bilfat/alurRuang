@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { MotionProvider } from '@/components/motion/content-transition';
+import { ClientBootstrap } from '@/components/overlays/ClientBootstrap';
 import './globals.css';
 
 const inter = Inter({
@@ -34,7 +35,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <a href="#main-content" className="skip-link">
           Lewati ke konten utama
         </a>
-        <MotionProvider>{children}</MotionProvider>
+        <MotionProvider>
+          <ClientBootstrap>{children}</ClientBootstrap>
+        </MotionProvider>
       </body>
     </html>
   );

@@ -1,0 +1,400 @@
+'use client';
+
+// PRD Ref: A01; Design Ref: §1.2, §2.4, §12.2
+// Admin login page: 45/55 desktop split (geometric brand panel + 420px login card),
+// mobile form-only, generic auth errors, 429 retry display, M06 help, zero demo shortcuts.
+
+import * as React from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  HelpCircle,
+  Lock,
+  PanelsTopLeft,
+} from 'lucide-react';
+import { api, isApiError } from '@/lib/api';
+import { canAccessRoutePrefix, getRoleHomePath } from '@/lib/ui/permissions';
+import { sanitizeNextPath } from '@/lib/ui/safe-redirect';
+import { AlertBanner, Button, Skeleton, TextInput } from '@/components/ui';
+import { useOverlay } from '@/components/overlays/OverlayContext';
+
+function AdminLoginForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { openOverlay } = useOverlay();
+
+  const rawNext = searchParams.get('next');
+  const safeNext = React.useMemo(() => sanitizeNextPath(rawNext), [rawNext]);
+
+  const [checkingSession, setCheckingSession] = React.useState(true);
+  const [email, setEmail] = React.useState('');
+  const [password, setPassword] = React.useState('');
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>(
+    {},
+  );
+  const [bannerError, setBannerError] = React.useState<{
+    tone: 'danger' | 'warning';
+    title: string;
+    detail: string;
+  } | null>(null);
+
+  const passwordInputId = React.useId();
+
+  // Redirect authenticated officers away from login page to their safe destination
+  React.useEffect(() => {
+    let active = true;
+    api.auth
+      .getMe()
+      .then((res) => {
+        if (!active) return;
+        const acc = res.data;
+        const target =
+          safeNext && canAccessRoutePrefix(acc.role, safeNext)
+            ? safeNext
+            : getRoleHomePath(acc.role);
+        router.replace(target);
+      })
+      .catch(() => {
+        if (active) setCheckingSession(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [router, safeNext]);
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const cleanEmail = email.trim();
+    const nextFieldErrors: Record<string, string> = {};
+    if (!cleanEmail) {
+      nextFieldErrors.email = 'Alamat email wajib diisi.';
+    }
+    if (!password) {
+      nextFieldErrors.password = 'Kata sandi wajib diisi.';
+    }
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      return;
+    }
+
+    setFieldErrors({});
+    setBannerError(null);
+    setSubmitting(true);
+
+    try {
+      const res = await api.auth.login({
+        email: cleanEmail,
+        password,
+      });
+      const target =
+        safeNext && canAccessRoutePrefix(res.account.role, safeNext)
+          ? safeNext
+          : res.redirect_to;
+      router.replace(target);
+    } catch (err: unknown) {
+      setSubmitting(false);
+      if (isApiError(err)) {
+        if (err.field_errors) {
+          setFieldErrors(err.field_errors);
+        }
+        if (err.status === 429) {
+          setBannerError({
+            tone: 'warning',
+            title: 'Terlalu banyak percobaan login',
+            detail:
+              typeof err.retry_after === 'number'
+                ? `Silakan coba kembali dalam ${err.retry_after} detik.`
+                : err.message,
+          });
+        } else {
+          setBannerError({
+            tone: 'danger',
+            title: 'Login belum berhasil',
+            detail: err.message,
+          });
+        }
+      } else {
+        setBannerError({
+          tone: 'danger',
+          title: 'Terjadi kendala',
+          detail: 'Tidak dapat memproses login saat ini. Silakan coba kembali.',
+        });
+      }
+    }
+  };
+
+  if (checkingSession) {
+    return (
+      <div className="flex min-h-[100dvh] items-center justify-center p-6">
+        <div className="w-full max-w-[420px] space-y-4 rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--surface)] p-6 shadow-[var(--shadow-1)]">
+          <Skeleton className="h-7 w-40" />
+          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-11 w-full" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid min-h-[100dvh] grid-cols-1 lg:grid-cols-[45%_55%]">
+      {/* Left geometric brand panel (desktop only) */}
+      <aside
+        aria-label="Identitas layanan petugas AlurRuang"
+        className="dark-hero relative hidden flex-col justify-between overflow-hidden p-10 text-[var(--white)] lg:flex xl:p-14"
+        style={{ background: 'var(--gradient-dark)' }}
+      >
+        {/* Subtle architectural floorplan geometric lines */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 600 600"
+          fill="none"
+          className="pointer-events-none absolute -right-24 -bottom-24 h-[460px] w-[460px] opacity-15"
+        >
+          <rect
+            x="40"
+            y="40"
+            width="240"
+            height="180"
+            rx="16"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+          <rect
+            x="300"
+            y="40"
+            width="240"
+            height="280"
+            rx="16"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+          <rect
+            x="40"
+            y="240"
+            width="240"
+            height="300"
+            rx="16"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+          <rect
+            x="300"
+            y="340"
+            width="240"
+            height="200"
+            rx="16"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+          <path
+            d="M160 220V240M280 130H300M280 420H300"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeDasharray="6 6"
+          />
+        </svg>
+
+        <div className="relative z-10 flex items-center gap-3">
+          <span
+            className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] bg-[var(--white)]/12 text-[var(--white)]"
+            aria-hidden="true"
+          >
+            <PanelsTopLeft className="h-5 w-5" />
+          </span>
+          <span className="font-heading text-[22px] font-bold tracking-[-0.035em] text-[var(--white)]">
+            AlurRuang
+          </span>
+        </div>
+
+        <div className="relative z-10 max-w-[42ch] space-y-4">
+          <h2 className="heading-2 text-[var(--white)]">
+            Ruang kerja terpadu untuk pemeriksaan surat dan penjadwalan fasilitas.
+          </h2>
+          <p className="text-[15px] leading-[24px] text-[var(--brand-100)]">
+            Akses dashboard sesuai peran dan cakupan penugasan Anda untuk
+            meninjau pengajuan, mengelola jadwal gedung, serta menyelesaikan
+            bentrok ruang secara transparan.
+          </p>
+        </div>
+
+        <div className="relative z-10 flex items-center gap-2 text-[13px] text-[var(--brand-100)]">
+          <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Akses terbatas bagi petugas terdaftar · Zona waktu WIB</span>
+        </div>
+      </aside>
+
+      {/* Right login card column */}
+      <div className="flex flex-col items-center justify-center bg-[var(--surface)] px-4 py-10 sm:px-6 lg:px-12">
+        <div className="w-full max-w-[420px] space-y-6">
+          <div className="space-y-4">
+            <Link
+              href="/"
+              className="inline-flex min-h-[44px] items-center gap-2 text-[14px] font-semibold text-[var(--text-secondary)] no-underline hover:text-[var(--primary)]"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Kembali ke Portal Publik</span>
+            </Link>
+
+            <div className="flex items-center gap-2.5 lg:hidden">
+              <span
+                className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--brand-700)] text-[var(--white)]"
+                aria-hidden="true"
+              >
+                <PanelsTopLeft className="h-5 w-5" />
+              </span>
+              <span className="font-heading text-[20px] font-bold tracking-[-0.035em] text-[var(--brand-700)]">
+                AlurRuang
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <h1 className="page-title text-[var(--text-primary)]">
+                Login Petugas
+              </h1>
+              <p className="text-[14px] leading-[22px] text-[var(--text-secondary)]">
+                Masuk menggunakan akun petugas yang telah diaktifkan untuk
+                membuka dashboard sesuai kewenangan Anda.
+              </p>
+            </div>
+          </div>
+
+          {bannerError ? (
+            <AlertBanner
+              tone={bannerError.tone}
+              title={bannerError.title}
+              description={bannerError.detail}
+            />
+          ) : null}
+
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            <TextInput
+              label="Email petugas"
+              type="email"
+              required
+              autoComplete="username"
+              placeholder="nama@institusi.ac.id"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (fieldErrors.email) {
+                  setFieldErrors((prev) => ({ ...prev, email: '' }));
+                }
+              }}
+              error={fieldErrors.email || undefined}
+              disabled={submitting}
+            />
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor={passwordInputId}
+                className="text-[14px] leading-[20px] font-semibold text-[var(--text-primary)]"
+              >
+                Kata sandi
+                <span className="ml-1 text-[var(--danger-fg)]" aria-hidden="true">
+                  *
+                </span>
+              </label>
+              <div className="relative flex items-center">
+                <input
+                  id={passwordInputId}
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (fieldErrors.password) {
+                      setFieldErrors((prev) => ({ ...prev, password: '' }));
+                    }
+                  }}
+                  aria-invalid={Boolean(fieldErrors.password) || undefined}
+                  aria-describedby={
+                    fieldErrors.password
+                      ? `${passwordInputId}-error`
+                      : undefined
+                  }
+                  disabled={submitting}
+                  className="field pr-12 text-[16px] md:text-[14px]"
+                />
+                <button
+                  type="button"
+                  aria-label={
+                    showPassword
+                      ? 'Sembunyikan kata sandi'
+                      : 'Tampilkan kata sandi'
+                  }
+                  onClick={() => setShowPassword((v) => !v)}
+                  disabled={submitting}
+                  className="absolute right-0 inline-flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-md)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+              {fieldErrors.password ? (
+                <p
+                  id={`${passwordInputId}-error`}
+                  role="alert"
+                  className="text-[13px] leading-[20px] text-[var(--danger-fg)]"
+                >
+                  {fieldErrors.password}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="pt-1">
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                fullWidth
+                pending={submitting}
+                pendingLabel="Memeriksa akun…"
+              >
+                Masuk
+              </Button>
+            </div>
+          </form>
+
+          <div className="border-t border-[var(--border-subtle)] pt-4">
+            <button
+              type="button"
+              onClick={() => openOverlay('access-help', { mode: 'admin' })}
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-[14px] font-semibold text-[var(--link)] hover:text-[var(--link-hover)] hover:underline"
+            >
+              <HelpCircle className="h-4 w-4" aria-hidden="true" />
+              <span>Bantuan akses atau reset akun petugas</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function AdminLoginPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="flex min-h-[100dvh] items-center justify-center p-6">
+          <div className="w-full max-w-[420px] space-y-4 rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--surface)] p-6">
+            <Skeleton className="h-7 w-40" />
+            <Skeleton className="h-11 w-full" />
+            <Skeleton className="h-11 w-full" />
+          </div>
+        </div>
+      }
+    >
+      <AdminLoginForm />
+    </React.Suspense>
+  );
+}
