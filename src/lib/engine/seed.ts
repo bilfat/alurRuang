@@ -93,6 +93,9 @@ export const SEED_GUEST_CODES: Record<string, string> = {
   'app-18': 'c1d2e3f405162738495a6b7c8d9e0f04',
   'app-19': 'd1e2f30415263748596a7b8c9d0e1f01',
   'app-20': 'd1e2f30415263748596a7b8c9d0e1f02',
+  'app-21': 'd1e2f30415263748596a7b8c9d0e1f03',
+  'app-22': 'd1e2f30415263748596a7b8c9d0e1f04',
+  'app-23': 'd1e2f30415263748596a7b8c9d0e1f05',
 };
 
 function wibDateOffset(daysOffset: number): string {
@@ -1628,6 +1631,156 @@ export function createSeedDb(): AlurRuangDb {
       booking_status: 'PENDING',
       created_hours_ago: 6,
     }),
+
+    // 21. Public APPROVED + Booking REVISION_REQUIRED (operational revision from LOGAS)
+    buildSeedApp({
+      id: 'app-21',
+      reference: 'AR-2026-0403',
+      room_id: 'room-gsg-rapat',
+      applicant_name: 'Naufal Azhari',
+      applicant_category: 'UKM',
+      organization_name: 'UKM Debat Bahasa',
+      email: 'naufal.azhari@simulasi.kampus.id',
+      event_name: 'Latihan Terbuka Debat Parlemen',
+      event_category: 'KEGIATAN_MAHASISWA',
+      event_description:
+        'Sesi latihan debat terbuka antar tim mahasiswa dengan pembagian ruang diskusi.',
+      participant_count: 32,
+      required_amenities: ['Proyektor', 'AC'],
+      days_offset: 25,
+      start_hm: '10:00',
+      end_hm: '12:00',
+      letter_status: 'APPROVED',
+      booking_status: 'REVISION_REQUIRED',
+      requested_revision_fields: ['notes'],
+      latest_public_reason:
+        'Mohon cantumkan penanggung jawab teknis tata letak kursi dan waktu persiapan ruangan.',
+      decisions: [
+        {
+          stage: 'BOOKING',
+          action: 'REQUEST_REVISION',
+          result: 'REVISION_REQUIRED',
+          reason_public:
+            'Mohon cantumkan penanggung jawab teknis tata letak kursi dan waktu persiapan ruangan.',
+          actor_id: 'acc-logas-gsg',
+          actor_label: 'Dedi Kurniawan',
+          actor_role: 'LOGAS',
+          timestamp: isoHoursOffset(-5),
+        },
+        {
+          stage: 'LETTER',
+          action: 'APPROVE',
+          result: 'APPROVED',
+          reason_public: 'Surat permohonan kegiatan disetujui Ditmawa.',
+          actor_id: 'acc-ditmawa-1',
+          actor_label: 'Siti Rahmawati',
+          actor_role: 'DITMAWA',
+          timestamp: isoHoursOffset(-22),
+        },
+      ],
+      created_hours_ago: 34,
+    }),
+
+    // 22. Public APPROVED + Booking CANCELLED + Cancellation APPROVED (CLOSED)
+    buildSeedApp({
+      id: 'app-22',
+      reference: 'AR-2026-0404',
+      room_id: 'room-aud-utama',
+      applicant_name: 'Putri Handayani',
+      applicant_category: 'ORMAWA',
+      organization_name: 'Himpunan Mahasiswa Desain Komunikasi',
+      email: 'putri.handayani@simulasi.kampus.id',
+      event_name: 'Talkshow Portofolio Kreatif Mahasiswa',
+      event_category: 'SEMINAR',
+      event_description:
+        'Sesi berbagi pengalaman kurasi karya portofolio bersama alumni praktisi desain.',
+      participant_count: 160,
+      required_amenities: ['Proyektor', 'Sound System'],
+      days_offset: 26,
+      start_hm: '09:00',
+      end_hm: '11:00',
+      letter_status: 'APPROVED',
+      booking_status: 'CANCELLED',
+      cancellation_status: 'APPROVED',
+      request_lifecycle: 'CLOSED',
+      latest_public_reason:
+        'Permintaan pembatalan disetujui oleh pengelola gedung dan slot telah dikembalikan.',
+      decisions: [
+        {
+          stage: 'CANCELLATION',
+          action: 'APPROVE_CANCELLATION',
+          result: 'APPROVE_CANCELLATION',
+          reason_public:
+            'Permintaan pembatalan disetujui oleh pengelola gedung dan slot telah dikembalikan.',
+          actor_id: 'acc-logas-coord',
+          actor_label: 'Budi Santoso',
+          actor_role: 'LOGAS',
+          timestamp: isoHoursOffset(-4),
+        },
+        {
+          stage: 'BOOKING',
+          action: 'CONFIRM',
+          result: 'CONFIRMED',
+          reason_public: 'Jadwal Auditorium Utama dikonfirmasi.',
+          actor_id: 'acc-logas-coord',
+          actor_label: 'Budi Santoso',
+          actor_role: 'LOGAS',
+          timestamp: isoHoursOffset(-26),
+        },
+      ],
+      created_hours_ago: 56,
+    }),
+
+    // 23. Faculty FIF CONFIRMED + Cancellation DENIED (remains CONFIRMED & ACTIVE)
+    buildSeedApp({
+      id: 'app-23',
+      reference: 'AR-2026-0405',
+      room_id: 'room-fif-diskusi',
+      applicant_name: 'Rendra Kusuma',
+      applicant_category: 'ORMAWA',
+      organization_name: 'Himpunan Mahasiswa Informatika',
+      email: 'rendra.kusuma@simulasi.kampus.id',
+      event_name: 'Rapat Evaluasi Praktikum Semester',
+      event_category: 'RAPAT',
+      event_description:
+        'Pertemuan koordinasi asisten laboratorium dan perwakilan mahasiswa terkait praktikum.',
+      participant_count: 22,
+      required_amenities: ['Proyektor', 'Wi-Fi'],
+      days_offset: 27,
+      start_hm: '13:00',
+      end_hm: '15:00',
+      letter_status: 'APPROVED',
+      booking_status: 'CONFIRMED',
+      cancellation_status: 'DENIED',
+      request_lifecycle: 'ACTIVE',
+      latest_public_reason:
+        'Permintaan pembatalan ditolak karena agenda telah masuk jadwal evaluasi resmi fakultas.',
+      decisions: [
+        {
+          stage: 'CANCELLATION',
+          action: 'DENY_CANCELLATION',
+          result: 'DENY_CANCELLATION',
+          reason_public:
+            'Permintaan pembatalan ditolak karena agenda telah masuk jadwal evaluasi resmi fakultas.',
+          actor_id: 'acc-faculty-fif',
+          actor_label: 'Nadia Kusuma',
+          actor_role: 'FACULTY',
+          timestamp: isoHoursOffset(-3),
+        },
+        {
+          stage: 'FACULTY_ATOMIC',
+          action: 'APPROVE_ATOMIC',
+          result: 'APPROVED_AND_CONFIRMED',
+          reason_public:
+            'Surat disetujui dan Ruang Diskusi FIF telah dikonfirmasi.',
+          actor_id: 'acc-faculty-fif',
+          actor_label: 'Nadia Kusuma',
+          actor_role: 'FACULTY',
+          timestamp: isoHoursOffset(-20),
+        },
+      ],
+      created_hours_ago: 46,
+    }),
   ];
 
   // --- Guest Tokens (128-bit hashed) ---
@@ -1918,7 +2071,7 @@ export function createSeedDb(): AlurRuangDb {
     rateLimits: [],
     historicalUnitExposures: [],
     sequenceCounters: {
-      applicationRef: 402,
+      applicationRef: 405,
     },
   };
 }

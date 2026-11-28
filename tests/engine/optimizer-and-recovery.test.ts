@@ -375,4 +375,133 @@ describe('AlurRuang Engine — Deterministic Optimizer, Cross-Unit Recovery & QA
       expect(text, `Found PRD marker in: "${text}"`).not.toMatch(prdMarkerRegex);
     }
   });
+
+  it('does not leak LOGAS historical exposure when a pre-stage-2 public application reroutes cross-unit', async () => {
+    // app-02 is PUBLIC REVISION_REQUIRED + NOT_SUBMITTED (never submitted to LOGAS building)
+    await api.guest.exchangeAccess({ access_code: SEED_GUEST_CODES['app-02']! });
+    const app02 = await api.guest.getApplication('app-02');
+    expect(app02.data.booking_status).toBe('NOT_SUBMITTED');
+    const app02Date = app02.data.start_iso.slice(0, 10);
+
+    await api.guest.applyRecovery({
+      target_room_id: 'room-fif-lab',
+      target_start_iso: `${app02Date}T13:00:00+07:00`,
+      target_end_iso: `${app02Date}T15:00:00+07:00`,
+      recovery_reason: 'Pindah ke fasilitas fakultas sebelum submit tahap gedung.',
+      expected_version: app02.version,
+      confirmed_impact: true,
+    });
+    api.guest.clearSession();
+
+    // LOGAS must NOT see app-02 in listHistory because it was never submitted to building
+    await api.auth.login({
+      email: SEED_CREDENTIALS.logasGsg.email,
+      password: SEED_CREDENTIALS.logasGsg.password,
+    });
+    const logasHistory = await api.admin.listHistory({});
+    expect(
+      logasHistory.items.some((h) => h.application_ref === app02.data.reference),
+    ).toBe(false);
+    await api.auth.logout();
+
+    // Ditmawa CAN still see redacted historical record
+    await api.auth.login({
+      email: SEED_CREDENTIALS.ditmawa.email,
+      password: SEED_CREDENTIALS.ditmawa.password,
+    });
+    const ditmawaHistory = await api.admin.listHistory({});
+    expect(
+      ditmawaHistory.items.some((h) => h.application_ref === app02.data.reference),
+    ).toBe(true);
+  });
+
+  it('enforces room policy max_duration_hours inside deterministic optimizer candidates', async () => {
+    await api.auth.login({
+      email: SEED_CREDENTIALS.logasCoordinator.email,
+      password: SEED_CREDENTIALS.logasCoordinator.password,
+    });
+
+    // Cap Auditorium Utama max_duration_hours to 2h; Event B needs 3h (09:00-12:00)
+    const audPolicy = await api.admin.getRoomPolicy('room-aud-utama');
+    await api.admin.updateRoomPolicy('room-aud-utama', {
+      ...audPolicy.data,
+      inherit_global: false,
+      max_duration_hours: 2,
+      expected_version: audPolicy.version,
+    });
+
+    const conflicts = await api.admin.listConflicts({});
+    const gsgConflict = conflicts.items.find((c) => c.room_id === 'room-gsg-utama')!;
+
+    const job = await api.admin.createOptimizationJob({
+      conflict_group_id: gsgConflict.id,
+      request_ids: ['app-gsg-b'],
+    });
+    const finished = await waitForJobTerminal(job.id);
+
+    expect(
+      finished.result_assignments.some((a) => a.application_id === 'app-gsg-b'),
+    ).toBe(false);
+    const unallocB = finished.unallocated.find(
+      (u) => u.application_id === 'app-gsg-b',
+    );
+    expect(unallocB).toBeDefined();
+    expect(
+      unallocB?.reasons.some((r) => r.toLowerCase().includes('durasi')),
+    ).toBe(true);
+  });
+
+  it('marks prior optimization jobs STALE when conflict group is resolved/removed and rejects createOffer with 409 STALE_VERSION', async () => {
+    // Use FIF conflict group (app-16 & app-17 on Lab Multimedia FIF)
+    await api.auth.login({
+      email: SEED_CREDENTIALS.facultyFif.email,
+      password: SEED_CREDENTIALS.facultyFif.password,
+    });
+
+    const conflicts = await api.admin.listConflicts({});
+    const fifConflict = conflicts.items.find((c) => c.room_id === 'room-fif-lab')!;
+    expect(fifConflict).toBeDefined();
+
+    const started = await api.admin.createOptimizationJob({
+      conflict_group_id: fifConflict.id,
+    });
+    const finished = await waitForJobTerminal(started.id);
+    expect(finished.status).toBe('SUCCEEDED');
+
+    const assign17 = finished.result_assignments.find(
+      (a) => a.application_id === 'app-17',
+    );
+    expect(assign17).toBeDefined();
+
+    // Resolve the conflict completely by rejecting app-16 -> conflict group disappears!
+    const app16 = await api.admin.getApplication('app-16');
+    await api.admin.decideApplication('app-16', {
+      action: 'REJECT',
+      expected_version: app16.version,
+      reason_public: 'Kegiatan dipindahkan ke pekan berikutnya oleh penyelenggara.',
+    });
+
+    // Prior optimization job must now be STALE
+    const refreshedJob = await api.admin.getOptimizationJob(finished.id);
+    expect(refreshedJob.status).toBe('STALE');
+
+    // createOffer referencing that resolved conflict's job/input_version MUST fail with 409 STALE_VERSION
+    await expect(
+      api.admin.createOffer({
+        application_id: 'app-17',
+        optimization_job_id: finished.id,
+        expected_input_version: finished.input_version,
+        options: [
+          {
+            room_id: assign17!.proposed_room_id,
+            start_iso: assign17!.proposed_start_iso,
+            end_iso: assign17!.proposed_end_iso,
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ status: 409, code: 'STALE_VERSION' });
+
+    const persistedJob = await api.admin.getOptimizationJob(finished.id);
+    expect(persistedJob.status).toBe('STALE');
+  });
 });

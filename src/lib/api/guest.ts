@@ -71,49 +71,57 @@ export const guestApi = {
 
     const tokenHash = hashTokenSync(code);
 
-    const exchanged = mutateDb((db) => {
-      assertRateLimitNotExceeded(db, 'guest_access', 8, 60_000);
+    const snap = getDbSnapshot();
+    assertRateLimitNotExceeded(snap, 'guest_access', 8, 60_000);
 
-      const nowMs = Date.now();
-      const matchedToken = db.guestTokens.find(
-        (t) =>
-          t.token_hash === tokenHash &&
-          !t.revoked &&
-          Date.parse(t.expires_at) > nowMs &&
-          (!payload.application_id ||
-            t.application_id === payload.application_id),
-      );
+    const nowMs = Date.now();
+    const matchedToken = snap.guestTokens.find(
+      (t) =>
+        t.token_hash === tokenHash &&
+        !t.revoked &&
+        Date.parse(t.expires_at) > nowMs &&
+        (!payload.application_id ||
+          t.application_id === payload.application_id),
+    );
 
-      if (!matchedToken) {
+    if (!matchedToken) {
+      mutateDb((db) => {
         recordRateLimitHit(db, 'guest_access');
-        throw new ApiClientError({
-          status: 401,
-          code: 'INVALID_ACCESS_CODE',
-          message:
-            'Kode akses privat tidak cocok, sudah dicabut, atau telah kedaluwarsa.',
-        });
-      }
+      });
+      throw new ApiClientError({
+        status: 401,
+        code: 'INVALID_ACCESS_CODE',
+        message:
+          'Kode akses privat tidak cocok, sudah dicabut, atau telah kedaluwarsa.',
+      });
+    }
 
-      const app = db.applications.find(
-        (a) => a.id === matchedToken.application_id,
-      );
-      if (!app) {
-        throw new ApiClientError({
-          status: 404,
-          code: 'NOT_FOUND',
-          message: 'Pengajuan terkait tidak ditemukan.',
-        });
-      }
+    const app = snap.applications.find(
+      (a) => a.id === matchedToken.application_id,
+    );
+    if (!app) {
+      throw new ApiClientError({
+        status: 404,
+        code: 'NOT_FOUND',
+        message: 'Pengajuan terkait tidak ditemukan.',
+      });
+    }
 
-      resetRateLimitBucket(db, 'guest_access');
+    const hadPriorFailures = snap.rateLimits.some(
+      (b) => b.key === 'guest_access' && b.timestamps.length > 0,
+    );
+    if (hadPriorFailures) {
+      mutateDb((db) => {
+        resetRateLimitBucket(db, 'guest_access');
+      });
+    }
 
-      return {
-        application_id: app.id,
-        reference: app.reference,
-        generation: matchedToken.generation,
-        expires_at: matchedToken.expires_at,
-      };
-    });
+    const exchanged = {
+      application_id: app.id,
+      reference: app.reference,
+      generation: matchedToken.generation,
+      expires_at: matchedToken.expires_at,
+    };
 
     writeGuestSessionStorage({
       session_id: generateId('gsess'),
@@ -207,13 +215,27 @@ export const guestApi = {
 
   async listOffers(): Promise<AlternativeOffer[]> {
     await simulateLatency();
-    return mutateDb((db) => {
-      const session = requireActiveGuestSession(db);
-      expireStaleOffers(db);
-      return db.offers
-        .filter((o) => o.application_id === session.application_id)
-        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-    });
+    let db = getDbSnapshot();
+    const session = requireActiveGuestSession(db);
+    const nowMs = Date.now();
+
+    const hasExpiringOffer = db.offers.some(
+      (o) =>
+        o.application_id === session.application_id &&
+        o.status === 'OPEN' &&
+        Date.parse(o.expires_at) <= nowMs,
+    );
+
+    if (hasExpiringOffer) {
+      mutateDb((draft) => {
+        expireStaleOffers(draft);
+      });
+      db = getDbSnapshot();
+    }
+
+    return db.offers
+      .filter((o) => o.application_id === session.application_id)
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   },
 
   async previewRecovery(payload: {

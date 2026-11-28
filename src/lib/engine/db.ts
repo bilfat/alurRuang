@@ -60,6 +60,7 @@ export interface HistoricalUnitExposure {
   room_name: string;
   start_iso: string;
   end_iso: string;
+  was_submitted_to_building: boolean;
   summary_redacted: string;
   recorded_at: string;
 }

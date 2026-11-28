@@ -661,4 +661,131 @@ describe('AlurRuang Engine — Core Workflows, Auth, Concurrency & Privacy', () 
     const after = await api.guest.getApplication('app-01');
     expect(after.data.id).toBe('app-01');
   });
+
+  it('enforces 429 rate limiting on repeated failed guest.exchangeAccess attempts', async () => {
+    let rateErr: ApiClientError | null = null;
+    for (let i = 0; i < 12; i += 1) {
+      try {
+        await api.guest.exchangeAccess({
+          access_code: `deadbeef0000000000000000000000${String(i).padStart(2, '0')}`,
+        });
+      } catch (e) {
+        if (e instanceof ApiClientError && e.status === 429) {
+          rateErr = e;
+          break;
+        }
+        expect(e).toBeInstanceOf(ApiClientError);
+        expect((e as ApiClientError).status).toBe(401);
+      }
+    }
+    expect(rateErr).not.toBeNull();
+    expect(rateErr?.code).toBe('RATE_LIMITED');
+    expect(rateErr?.retry_after).toBeGreaterThan(0);
+  });
+
+  it('keeps guest.listOffers read-only without notifying subscribeDb when no offer expired', async () => {
+    await api.guest.exchangeAccess({ access_code: SEED_GUEST_CODES['app-gsg-b']! });
+    let notifyCount = 0;
+    const unsub = subscribeDb(() => {
+      notifyCount += 1;
+    });
+
+    const offers = await api.guest.listOffers();
+    expect(offers.length).toBeGreaterThanOrEqual(1);
+    expect(offers[0]?.status).toBe('OPEN');
+    expect(notifyCount).toBe(0);
+
+    unsub();
+  });
+
+  it('enforces strict role & scope authorization on getBuilding, getRoom, getRoomPolicy, and faculty createBuilding', async () => {
+    // 1. DITMAWA: can read PUBLIC facilities/policy (read-only), 403 on FACULTY building/room/policy
+    await api.auth.login({
+      email: SEED_CREDENTIALS.ditmawa.email,
+      password: SEED_CREDENTIALS.ditmawa.password,
+    });
+    const pubPolicy = await api.admin.getRoomPolicy('room-gsg-utama');
+    expect(pubPolicy.allowed_actions).toEqual([]);
+    await expectApiError(api.admin.getBuilding('bld-fif'), 403);
+    await expectApiError(api.admin.getRoom('room-fif-lab'), 403);
+    await expectApiError(api.admin.getRoomPolicy('room-fif-lab'), 403);
+    await api.auth.logout();
+
+    // 2. LOGAS (GSG-only): can read/write GSG room policy, 403 on unassigned Auditorium & Faculty policies
+    await api.auth.login({
+      email: SEED_CREDENTIALS.logasGsg.email,
+      password: SEED_CREDENTIALS.logasGsg.password,
+    });
+    const gsgPolicy = await api.admin.getRoomPolicy('room-gsg-utama');
+    expect(gsgPolicy.allowed_actions).toContain('EDIT_FACILITY');
+    await expectApiError(api.admin.getRoomPolicy('room-aud-utama'), 403);
+    await expectApiError(api.admin.getRoomPolicy('room-fif-lab'), 403);
+    await api.auth.logout();
+
+    // 3. FACULTY (FIF): 403 on out-of-scope unit_id in createBuilding & 403 on public/other-faculty policy
+    await api.auth.login({
+      email: SEED_CREDENTIALS.facultyFif.email,
+      password: SEED_CREDENTIALS.facultyFif.password,
+    });
+    await expectApiError(
+      api.admin.createBuilding({
+        code: 'FEB-HACK',
+        name: 'Gedung Lintas Fakultas',
+        location: 'Kawasan FEB',
+        description: 'Percobaan pembuatan gedung di luar fakultas penugasan.',
+        unit_id: 'unit-feb',
+      }),
+      403,
+      'FORBIDDEN_SCOPE',
+    );
+    await expectApiError(api.admin.getRoomPolicy('room-gsg-utama'), 403);
+    await expectApiError(api.admin.getRoomPolicy('room-feb-aula'), 403);
+    const fifPolicy = await api.admin.getRoomPolicy('room-fif-lab');
+    expect(fifPolicy.allowed_actions).toContain('EDIT_FACILITY');
+    await api.auth.logout();
+
+    // 4. SUPER_ADMIN: read-only on getRoomPolicy (no EDIT_FACILITY)
+    await api.auth.login({
+      email: SEED_CREDENTIALS.superAdmin.email,
+      password: SEED_CREDENTIALS.superAdmin.password,
+    });
+    const superPolicy = await api.admin.getRoomPolicy('room-gsg-utama');
+    expect(superPolicy.allowed_actions).toEqual([]);
+  });
+
+  it('seeds representative records covering every letter, booking, cancellation, conflict, and lifecycle status', () => {
+    const db = getDbSnapshot();
+    const letterSet = new Set(db.applications.map((a) => a.letter_status));
+    const bookingSet = new Set(db.applications.map((a) => a.booking_status));
+    const cancelSet = new Set(db.applications.map((a) => a.cancellation_status));
+    const conflictSet = new Set(db.applications.map((a) => a.conflict_state));
+    const lifecycleSet = new Set(db.applications.map((a) => a.request_lifecycle));
+
+    expect(Array.from(letterSet).sort()).toEqual([
+      'APPROVED',
+      'PENDING_REVIEW',
+      'REJECTED',
+      'REVISION_REQUIRED',
+    ]);
+    expect(Array.from(bookingSet).sort()).toEqual([
+      'CANCELLED',
+      'CONFIRMED',
+      'NOT_SUBMITTED',
+      'PENDING',
+      'REJECTED',
+      'REVISION_REQUIRED',
+    ]);
+    expect(Array.from(cancelSet).sort()).toEqual([
+      'APPROVED',
+      'DENIED',
+      'NONE',
+      'REQUESTED',
+    ]);
+    expect(Array.from(conflictSet).sort()).toEqual([
+      'NONE',
+      'POTENTIAL',
+      'SLOT_UNAVAILABLE',
+    ]);
+    expect(Array.from(lifecycleSet).sort()).toEqual(['ACTIVE', 'CLOSED']);
+  });
 });

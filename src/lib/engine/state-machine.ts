@@ -472,14 +472,15 @@ export function recalculateConflicts(db: AlurRuangDb, nowIso?: string): void {
 
   db.conflictGroups = nextGroups;
 
-  // Mark any succeeded optimization jobs whose input_version no longer matches as STALE
+  // Mark any succeeded/no-solution optimization jobs whose conflict group was
+  // resolved/removed or whose input_version changed as STALE.
   const groupVersionMap = new Map(
     db.conflictGroups.map((g) => [g.id, g.version]),
   );
   for (const job of db.optimizationJobs) {
     if (job.status === 'SUCCEEDED' || job.status === 'NO_SOLUTION') {
       const liveVer = groupVersionMap.get(job.conflict_group_id);
-      if (liveVer !== undefined && liveVer !== job.input_version) {
+      if (liveVer === undefined || liveVer !== job.input_version) {
         job.status = 'STALE';
       }
     }
@@ -1419,6 +1420,7 @@ export function executeGuestRevision(
       room_name: app.room_name,
       start_iso: app.start_iso,
       end_iso: app.end_iso,
+      was_submitted_to_building: prevBooking !== 'NOT_SUBMITTED',
       summary_redacted:
         'Pengajuan dipindahkan ke unit/fasilitas lain melalui revisi pengajuan. Akses dokumen versi aktif dicabut.',
       recorded_at: now,

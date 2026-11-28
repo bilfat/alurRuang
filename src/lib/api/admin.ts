@@ -64,6 +64,65 @@ function slugify(value: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+function canWriteBuilding(account: AdminAccount, building: Building): boolean {
+  if (account.role === 'LOGAS') {
+    return (
+      building.facility_type === 'PUBLIC' &&
+      account.assignment.building_ids.includes(building.id)
+    );
+  }
+  if (account.role === 'FACULTY') {
+    return (
+      building.facility_type === 'FACULTY' &&
+      account.assignment.unit_ids.includes(building.owner_unit_id)
+    );
+  }
+  return false;
+}
+
+function assertBuildingReadScope(
+  account: AdminAccount,
+  building: Building,
+): void {
+  if (account.role === 'SUPER_ADMIN') return;
+  if (account.role === 'DITMAWA') {
+    if (building.facility_type !== 'PUBLIC') {
+      throw new ApiClientError({
+        status: 403,
+        code: 'FORBIDDEN_SCOPE',
+        message: 'Admin Ditmawa hanya dapat membaca data fasilitas umum.',
+      });
+    }
+    return;
+  }
+  if (account.role === 'LOGAS') {
+    if (
+      building.facility_type !== 'PUBLIC' ||
+      !account.assignment.building_ids.includes(building.id)
+    ) {
+      throw new ApiClientError({
+        status: 403,
+        code: 'FORBIDDEN_SCOPE',
+        message: 'Gedung berada di luar daftar gedung yang ditugaskan kepada Anda.',
+      });
+    }
+    return;
+  }
+  if (account.role === 'FACULTY') {
+    if (
+      building.facility_type !== 'FACULTY' ||
+      !account.assignment.unit_ids.includes(building.owner_unit_id)
+    ) {
+      throw new ApiClientError({
+        status: 403,
+        code: 'FORBIDDEN_SCOPE',
+        message: 'Gedung berada di luar fakultas yang ditugaskan kepada Anda.',
+      });
+    }
+    return;
+  }
+}
+
 function assertBuildingWriteScope(
   account: AdminAccount,
   building: Building,
@@ -99,6 +158,23 @@ function assertBuildingWriteScope(
     code: 'FORBIDDEN_ROLE',
     message: 'Peran Anda hanya memiliki akses baca terhadap data fasilitas.',
   });
+}
+
+function assertRoomReadScope(
+  db: AlurRuangDb,
+  account: AdminAccount,
+  room: Room,
+): Building {
+  const building = db.buildings.find((b) => b.id === room.building_id);
+  if (!building) {
+    throw new ApiClientError({
+      status: 404,
+      code: 'BUILDING_NOT_FOUND',
+      message: 'Gedung induk ruangan tidak ditemukan.',
+    });
+  }
+  assertBuildingReadScope(account, building);
+  return building;
 }
 
 function assertRoomWriteScope(
@@ -1119,29 +1195,9 @@ export const adminApi = {
         message: 'Gedung tidak ditemukan.',
       });
     }
-    if (
-      account.role === 'LOGAS' &&
-      !account.assignment.building_ids.includes(bld.id)
-    ) {
-      throw new ApiClientError({
-        status: 403,
-        code: 'FORBIDDEN_SCOPE',
-        message: 'Gedung berada di luar cakupan penugasan Anda.',
-      });
-    }
-    if (
-      account.role === 'FACULTY' &&
-      !account.assignment.unit_ids.includes(bld.owner_unit_id)
-    ) {
-      throw new ApiClientError({
-        status: 403,
-        code: 'FORBIDDEN_SCOPE',
-        message: 'Gedung berada di luar cakupan fakultas Anda.',
-      });
-    }
+    assertBuildingReadScope(account, bld);
 
-    const canWrite =
-      account.role === 'LOGAS' || account.role === 'FACULTY';
+    const canWrite = canWriteBuilding(account, bld);
     return {
       data: bld,
       version: bld.version,
@@ -1196,10 +1252,17 @@ export const adminApi = {
         ownerUnitId = 'unit-logas';
         facilityType = 'PUBLIC';
       } else {
-        const targetUnit =
-          payload.unit_id && account.assignment.unit_ids.includes(payload.unit_id)
-            ? payload.unit_id
-            : account.assignment.unit_ids[0];
+        if (
+          payload.unit_id &&
+          !account.assignment.unit_ids.includes(payload.unit_id)
+        ) {
+          throw new ApiClientError({
+            status: 403,
+            code: 'FORBIDDEN_SCOPE',
+            message: 'Fakultas yang dipilih berada di luar cakupan penugasan Anda.',
+          });
+        }
+        const targetUnit = payload.unit_id ?? account.assignment.unit_ids[0];
         if (!targetUnit) {
           throw new ApiClientError({
             status: 403,
@@ -1426,29 +1489,9 @@ export const adminApi = {
         message: 'Ruangan tidak ditemukan.',
       });
     }
-    if (
-      account.role === 'LOGAS' &&
-      !account.assignment.building_ids.includes(room.building_id)
-    ) {
-      throw new ApiClientError({
-        status: 403,
-        code: 'FORBIDDEN_SCOPE',
-        message: 'Ruangan berada di luar gedung penugasan Anda.',
-      });
-    }
-    if (
-      account.role === 'FACULTY' &&
-      !account.assignment.unit_ids.includes(room.owner_unit_id)
-    ) {
-      throw new ApiClientError({
-        status: 403,
-        code: 'FORBIDDEN_SCOPE',
-        message: 'Ruangan berada di luar fakultas penugasan Anda.',
-      });
-    }
+    const building = assertRoomReadScope(db, account, room);
 
-    const canWrite =
-      account.role === 'LOGAS' || account.role === 'FACULTY';
+    const canWrite = canWriteBuilding(account, building);
     return {
       data: room,
       version: room.version,
@@ -1692,9 +1735,9 @@ export const adminApi = {
         message: 'Ruangan tidak ditemukan.',
       });
     }
+    const building = assertRoomReadScope(db, account, room);
     const policy = getEffectiveRoomPolicy(db, roomId);
-    const canWrite =
-      account.role === 'LOGAS' || account.role === 'FACULTY';
+    const canWrite = canWriteBuilding(account, building);
     return {
       data: policy,
       version: policy.version,
@@ -2053,6 +2096,64 @@ export const adminApi = {
       });
     }
 
+    // Pre-check optimizer input_version staleness outside transactional mutateDb
+    // so marking a stale job STALE persists cleanly even when 409 is thrown.
+    if (
+      payload.optimization_job_id !== undefined ||
+      payload.expected_input_version !== undefined
+    ) {
+      const snap = getDbSnapshot();
+      const { account: preAccount } = requireActiveAdmin(snap, [
+        'LOGAS',
+        'FACULTY',
+      ]);
+      const preApp = snap.applications.find(
+        (a) => a.id === payload.application_id,
+      );
+      if (!preApp) {
+        throw new ApiClientError({
+          status: 404,
+          code: 'NOT_FOUND',
+          message: 'Pengajuan tidak ditemukan.',
+        });
+      }
+      assertAdminCanAccessApplication(preAccount, preApp);
+
+      const preJob = payload.optimization_job_id
+        ? snap.optimizationJobs.find((j) => j.id === payload.optimization_job_id)
+        : undefined;
+      const groupId = preJob?.conflict_group_id;
+      const liveGroup = groupId
+        ? snap.conflictGroups.find((g) => g.id === groupId)
+        : snap.conflictGroups.find((g) =>
+            g.accessible_request_ids.includes(preApp.id),
+          );
+      const expectedVer =
+        payload.expected_input_version ?? preJob?.input_version;
+
+      const isStale =
+        (preJob !== undefined && preJob.status === 'STALE') ||
+        !liveGroup ||
+        (expectedVer !== undefined && liveGroup.version !== expectedVer);
+
+      if (isStale) {
+        if (preJob && preJob.status !== 'STALE') {
+          mutateDb((draft) => {
+            const liveJob = draft.optimizationJobs.find(
+              (j) => j.id === preJob.id,
+            );
+            if (liveJob) liveJob.status = 'STALE';
+          });
+        }
+        throw new ApiClientError({
+          status: 409,
+          code: 'STALE_VERSION',
+          message:
+            'Data konflik atau jadwal telah berubah atau terselesaikan sejak optimasi dijalankan. Jalankan optimasi ulang pada versi terbaru.',
+        });
+      }
+    }
+
     return mutateDb((db) => {
       const { account } = requireActiveAdmin(db, ['LOGAS', 'FACULTY']);
       expireStaleOffers(db);
@@ -2074,40 +2175,6 @@ export const adminApi = {
           message:
             'Penawaran alternatif hanya dapat dikirim untuk pengajuan aktif yang belum terkonfirmasi.',
         });
-      }
-
-      // Validate optimizer input_version staleness if derived from an optimization job
-      if (
-        payload.optimization_job_id !== undefined ||
-        payload.expected_input_version !== undefined
-      ) {
-        const job = payload.optimization_job_id
-          ? db.optimizationJobs.find((j) => j.id === payload.optimization_job_id)
-          : undefined;
-        const groupId = job?.conflict_group_id;
-        const liveGroup = groupId
-          ? db.conflictGroups.find((g) => g.id === groupId)
-          : db.conflictGroups.find((g) =>
-              g.accessible_request_ids.includes(app.id),
-            );
-
-        const expectedVer =
-          payload.expected_input_version ?? job?.input_version;
-
-        if (
-          (job && job.status === 'STALE') ||
-          (liveGroup &&
-            expectedVer !== undefined &&
-            liveGroup.version !== expectedVer)
-        ) {
-          if (job) job.status = 'STALE';
-          throw new ApiClientError({
-            status: 409,
-            code: 'STALE_OPTIMIZATION_INPUT',
-            message:
-              'Data konflik atau jadwal telah berubah sejak optimasi dijalankan. Jalankan optimasi ulang pada versi terbaru.',
-          });
-        }
       }
 
       const offerOptions: OfferOption[] = [];
@@ -2279,10 +2346,12 @@ export const adminApi = {
       });
     }
 
-    // 2. Redacted historical records for applications rerouted away to another unit/building
+    // 2. Redacted historical records for applications rerouted away to another unit/building.
+    // Enforce LOGAS pre-stage-2 isolation: LOGAS only sees exposures that were actually submitted to building.
     for (const exp of db.historicalUnitExposures) {
       const inScope =
         (account.role === 'LOGAS' &&
+          exp.was_submitted_to_building &&
           account.assignment.building_ids.includes(exp.building_id)) ||
         (account.role === 'FACULTY' &&
           account.assignment.unit_ids.includes(exp.unit_id)) ||

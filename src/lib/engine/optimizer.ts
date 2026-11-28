@@ -127,8 +127,10 @@ function generateCandidatesForRequest(
   let capacityMatchedRoomCount = 0;
   let amenityMatchedRoomCount = 0;
   let policyMatchedRoomCount = 0;
+  let durationMatchedRoomCount = 0;
   let fixedOverlapHits = 0;
   const missingAmenitiesUnion = new Set<string>();
+  const maxDurationLimits = new Set<number>();
 
   for (const room of candidateRooms) {
     if (room.capacity < app.participant_count) {
@@ -150,6 +152,13 @@ function generateCandidatesForRequest(
       continue;
     }
     policyMatchedRoomCount += 1;
+
+    const durationHours = durationMinutes / 60;
+    if (durationHours > policy.max_duration_hours) {
+      maxDurationLimits.add(policy.max_duration_hours);
+      continue;
+    }
+    durationMatchedRoomCount += 1;
 
     const dow = getWibDayOfWeek(dayYmd);
     const openWindow = policy.opening_hours.find((w) => w.day_of_week === dow);
@@ -275,14 +284,25 @@ function generateCandidatesForRequest(
       reasons.add(
         'Kategori pemohon tidak diizinkan pada seluruh ruangan kandidat dalam cakupan.',
       );
-    } else if (fixedOverlapHits > 0) {
-      reasons.add(
-        'Seluruh kandidat waktu dalam batas fleksibilitas bertabrakan dengan jadwal tetap atau jeda antar kegiatan.',
-      );
     } else {
-      reasons.add(
-        'Tidak ditemukan slot kosong pada jam operasional dalam batas fleksibilitas yang ditentukan.',
-      );
+      if (maxDurationLimits.size > 0) {
+        const durationLabel = (durationMinutes / 60)
+          .toFixed(1)
+          .replace(/\.0$/, '');
+        const limitLabel = ` (batas maksimum ${Math.max(...maxDurationLimits)} jam)`;
+        reasons.add(
+          `Durasi kegiatan (${durationLabel} jam) melebihi batas durasi maksimum ruangan kandidat${limitLabel}.`,
+        );
+      }
+      if (durationMatchedRoomCount > 0 && fixedOverlapHits > 0) {
+        reasons.add(
+          'Seluruh kandidat waktu dalam batas fleksibilitas bertabrakan dengan jadwal tetap atau jeda antar kegiatan.',
+        );
+      } else if (durationMatchedRoomCount > 0 && reasons.size === 0) {
+        reasons.add(
+          'Tidak ditemukan slot kosong pada jam operasional dalam batas fleksibilitas yang ditentukan.',
+        );
+      }
     }
   }
 

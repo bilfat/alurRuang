@@ -375,7 +375,8 @@ export function executeApplicationRecovery(
   const prevBooking = app.booking_status;
   const prevVersion = app.version;
 
-  // Record redacted historical exposure for the previous unit when rerouting across unit/building
+  // Record redacted historical exposure for the previous unit when rerouting across unit/building.
+  // Preserve LOGAS pre-stage-2 isolation by recording whether stage-2 building submission occurred.
   if (
     prevOwnerUnitId !== targetRoom.owner_unit_id ||
     prevBuildingId !== targetRoom.building_id
@@ -389,6 +390,7 @@ export function executeApplicationRecovery(
       room_name: prevRoomName,
       start_iso: prevStartIso,
       end_iso: prevEndIso,
+      was_submitted_to_building: prevBooking !== 'NOT_SUBMITTED',
       summary_redacted:
         'Pengajuan dipindahkan ke unit/fasilitas lain melalui pemulihan pengajuan. Akses dokumen versi aktif dicabut.',
       recorded_at: now,

@@ -49,6 +49,9 @@ Gunakan di `/lacak` (modal verifikasi akses privat) atau langsung melalui tautan
 | `AR-2026-0304` | `app-18` | Fakultas FEB — Booking terkonfirmasi (isolasi lintas fakultas) | `c1d2e3f405162738495a6b7c8d9e0f04` |
 | `AR-2026-0401` | `app-19` | Pasangan duplikat tracking #1 (`Andi Pratama` / `Rapat Koordinasi Tahunan`) | `d1e2f30415263748596a7b8c9d0e1f01` |
 | `AR-2026-0402` | `app-20` | Pasangan duplikat tracking #2 (`Andi Pratama` / `Rapat Koordinasi Tahunan`) | `d1e2f30415263748596a7b8c9d0e1f02` |
+| `AR-2026-0403` | `app-21` | Umum — Surat disetujui, booking perlu revisi operasional LOGAS (`REVISION_REQUIRED`) | `d1e2f30415263748596a7b8c9d0e1f03` |
+| `AR-2026-0404` | `app-22` | Umum — Booking dibatalkan (`CANCELLED`) dengan pembatalan disetujui (`APPROVED`) | `d1e2f30415263748596a7b8c9d0e1f04` |
+| `AR-2026-0405` | `app-23` | Fakultas FIF — Booking terkonfirmasi dengan permintaan pembatalan ditolak (`DENIED`) | `d1e2f30415263748596a7b8c9d0e1f05` |
 
 ## 3. Programmatic QA & Fault Injection Hooks (DevTools Console)
 
