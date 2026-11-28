@@ -1,0 +1,211 @@
+/* Canonical light-theme design tokens — sourced verbatim from docs/design.md §15.3 */
+
+:root {
+  color-scheme: light;
+  --brand-50: #F0FDFA;
+  --brand-100: #CCFBF1;
+  --brand-200: #99F6E4;
+  --brand-300: #5EEAD4;
+  --brand-400: #2DD4BF;
+  --brand-500: #14B8A6;
+  --brand-600: #0D9488;
+  --brand-700: #0F766E;
+  --brand-800: #115E59;
+  --brand-900: #134E4A;
+  --brand-950: #042F2E;
+
+  --blue-50: #EFF6FF;
+  --blue-100: #DBEAFE;
+  --blue-500: #3B82F6;
+  --blue-700: #1D4ED8;
+  --blue-900: #1E3A8A;
+
+  --slate-50: #F8FAFC;
+  --slate-100: #F1F5F9;
+  --slate-200: #E2E8F0;
+  --slate-300: #CBD5E1;
+  --slate-400: #94A3B8;
+  --slate-500: #64748B;
+  --slate-600: #475569;
+  --slate-700: #334155;
+  --slate-800: #1E293B;
+  --slate-900: #0F172A;
+  --white: #FFFFFF;
+
+  --canvas: var(--slate-50);
+  --surface: var(--white);
+  --surface-hover: var(--slate-100);
+  --surface-pressed: var(--slate-200);
+  --surface-selected: var(--brand-50);
+
+  --text-primary: var(--slate-900);
+  --text-secondary: var(--slate-600);
+  --text-muted: var(--slate-500);
+  --text-on-primary: var(--white);
+  --text-placeholder: var(--slate-600);
+  --text-disabled: var(--slate-600);
+
+  --border-subtle: var(--slate-200);
+  --border-control: var(--slate-500);
+  --border-hover: var(--slate-700);
+  --focus: var(--blue-700);
+
+  --primary: var(--brand-700);
+  --primary-hover: var(--brand-800);
+  --primary-pressed: var(--brand-900);
+  --disabled-bg: var(--slate-200);
+  --link: var(--brand-700);
+  --link-hover: var(--brand-800);
+
+  --success-bg: #ECFDF5;
+  --success-fg: #166534;
+  --success-border: #16A34A;
+
+  --warning-bg: #FFFBEB;
+  --warning-fg: #92400E;
+  --warning-border: #B45309;
+
+  --danger-bg: #FEF2F2;
+  --danger-fg: #B91C1C;
+  --danger-border: #B91C1C;
+  --danger-hover: #991B1B;
+  --danger-pressed: #7F1D1D;
+
+  --info-bg: #EFF6FF;
+  --info-fg: #1D4ED8;
+  --info-border: #2563EB;
+
+  --neutral-bg: #F1F5F9;
+  --neutral-fg: #475569;
+  --neutral-border: #64748B;
+
+  --revision-bg: #FFF7ED;
+  --revision-fg: #9A3412;
+  --revision-border: #C2410C;
+
+  --offer-bg: #F5F3FF;
+  --offer-fg: #6D28D9;
+  --offer-border: #7C3AED;
+
+  --unavailable-bg: #E2E8F0;
+  --unavailable-fg: #334155;
+  --unavailable-border: #64748B;
+
+  --font-body: var(--font-inter, ui-sans-serif), system-ui, sans-serif;
+  --font-heading: var(--font-jakarta, ui-sans-serif), system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  --fs-display: 3.5rem;
+  --lh-display: 4rem;
+  --fs-h1: 2.5rem;
+  --lh-h1: 3rem;
+  --fs-page: 1.75rem;
+  --lh-page: 2.25rem;
+  --fs-h2: 1.75rem;
+  --lh-h2: 2.25rem;
+  --fs-h3: 1.375rem;
+  --lh-h3: 1.875rem;
+  --fs-h4: 1.125rem;
+  --lh-h4: 1.625rem;
+  --fs-lead: 1.125rem;
+  --lh-lead: 1.75rem;
+  --fs-body: 1rem;
+  --lh-body: 1.5rem;
+  --fs-admin: 0.875rem;
+  --lh-admin: 1.375rem;
+  --fs-label: 0.875rem;
+  --lh-label: 1.25rem;
+  --fs-small: 0.8125rem;
+  --lh-small: 1.25rem;
+  --fs-caption: 0.75rem;
+  --lh-caption: 1.125rem;
+  --fs-kpi: 2rem;
+  --lh-kpi: 2.5rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+  --space-24: 6rem;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+  --radius-full: 999px;
+
+  --shadow-0: none;
+  --shadow-1: 0 1px 2px rgb(15 23 42 / 0.06), 0 4px 12px rgb(15 23 42 / 0.04);
+  --shadow-2: 0 8px 24px rgb(15 23 42 / 0.1);
+  --shadow-3: 0 24px 64px rgb(15 23 42 / 0.18);
+
+  --glass-nav: rgb(255 255 255 / 0.92);
+  --glass-preview: rgb(255 255 255 / 0.86);
+  --glass-topbar: rgb(255 255 255 / 0.96);
+  --glass-border: rgb(100 116 139 / 0.2);
+  --glass-blur: 16px;
+  --glass-blur-small: 8px;
+  --backdrop: rgb(15 23 42 / 0.48);
+
+  --gradient-hero: linear-gradient(135deg, #F0FDFA 0%, #F8FAFC 55%, #EFF6FF 100%);
+  --gradient-dark: linear-gradient(125deg, #042F2E, #134E4A 70%, #115E59);
+
+  --sidebar-width: 248px;
+  --sidebar-collapsed: 72px;
+  --topbar-height: 64px;
+  --navbar-height: 72px;
+  --public-max: 1200px;
+  --prose-max: 720px;
+  --control-height: 44px;
+  --control-height-lg: 48px;
+
+  --z-sticky: 20;
+  --z-nav: 30;
+  --z-dropdown: 40;
+  --z-drawer-backdrop: 50;
+  --z-drawer: 60;
+  --z-dialog-backdrop: 70;
+  --z-dialog: 80;
+  --z-toast: 90;
+  --z-tooltip: 100;
+
+  --duration-micro: 120ms;
+  --duration-fast: 160ms;
+  --duration-enter: 220ms;
+  --duration-exit: 150ms;
+  --duration-sheet: 260ms;
+  --duration-layout: 240ms;
+
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --navbar-height: 64px;
+    --fs-display: 2.25rem;
+    --lh-display: 2.75rem;
+    --fs-h1: 1.875rem;
+    --lh-h1: 2.375rem;
+    --fs-page: 1.5rem;
+    --lh-page: 2rem;
+    --fs-h2: 1.5rem;
+    --lh-h2: 2rem;
+    --fs-h3: 1.25rem;
+    --lh-h3: 1.75rem;
+    --fs-lead: 1rem;
+    --lh-lead: 1.625rem;
+    --fs-kpi: 1.75rem;
+    --lh-kpi: 2.25rem;
+  }
+}
