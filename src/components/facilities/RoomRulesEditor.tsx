@@ -163,6 +163,9 @@ export function RoomRulesEditor({
   const [error, setError] = React.useState<string | null>(null);
   const [validationErrors, setValidationErrors] = React.useState<string[]>([]);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const [staleVersionError, setStaleVersionError] = React.useState<
+    string | null
+  >(null);
   const [saving, setSaving] = React.useState(false);
   const [inlineDiffConfirm, setInlineDiffConfirm] = React.useState<{
     diffs: PolicyDiffRow[];
@@ -177,6 +180,8 @@ export function RoomRulesEditor({
 
   const loadData = React.useCallback(async () => {
     setError(null);
+    setStaleVersionError(null);
+    setSubmitError(null);
     setLoading(true);
     try {
       const [roomRes, polRes] = await Promise.all([
@@ -414,10 +419,11 @@ export function RoomRulesEditor({
     return rows;
   };
 
-  const executeSave = async (targetDraft: PolicyDraft) => {
-    if (!policy) return;
+  const executeSave = async (targetDraft: PolicyDraft): Promise<boolean> => {
+    if (!policy) return true;
     setSaving(true);
     setSubmitError(null);
+    setStaleVersionError(null);
     try {
       const effectiveMinLead =
         targetDraft.inherit_global && globalConfig
@@ -468,14 +474,22 @@ export function RoomRulesEditor({
         message: `Aturan operasional ${room?.name ?? 'ruangan'} kini berlaku.`,
       });
       onSuccess?.(res.data);
+      return true;
     } catch (err: unknown) {
       if (isApiError(err) && err.status === 409 && err.code === 'STALE_VERSION') {
-        openOverlay('stale-conflict', {
-          title: 'Aturan ruangan telah diperbarui',
-          message: err.message,
-          onReload: loadData,
-        });
-        return;
+        if (inDrawer) {
+          setInlineDiffConfirm(null);
+          setStaleVersionError(
+            'Data berubah oleh sesi lain. Muat ulang data terbaru sebelum melanjutkan.',
+          );
+        } else {
+          openOverlay('stale-conflict', {
+            title: 'Aturan ruangan telah diperbarui',
+            message: err.message,
+            onReload: loadData,
+          });
+        }
+        return false;
       }
       const msg =
         isApiError(err) || err instanceof Error
@@ -542,9 +556,7 @@ export function RoomRulesEditor({
       diffs,
       dependencies: deps,
       confirmLabel: 'Terapkan Aturan',
-      onConfirm: async () => {
-        await executeSave(draft);
-      },
+      onConfirm: () => executeSave(draft),
     });
   };
 
@@ -1153,6 +1165,29 @@ export function RoomRulesEditor({
           </p>
         </div>
       </SectionCard>
+
+      {inDrawer && staleVersionError ? (
+        <AlertBanner
+          tone="danger"
+          title="Versi data telah berubah"
+          description={staleVersionError}
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              className="min-h-[44px]"
+              onClick={() => {
+                setStaleVersionError(null);
+                onDirtyChange?.(false);
+                void loadData();
+              }}
+              disabled={saving}
+            >
+              Muat Ulang Data
+            </Button>
+          }
+        />
+      ) : null}
 
       {submitError ? (
         <AlertBanner

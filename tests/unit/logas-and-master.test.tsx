@@ -16,6 +16,7 @@ import LogasApplicationsPage from '@/app/admin/(protected)/logas/pengajuan/page'
 import LogasApplicationDetailPage from '@/app/admin/(protected)/logas/pengajuan/[id]/page';
 import LogasCalendarPage from '@/app/admin/(protected)/logas/kalender/page';
 import LogasBuildingsPage from '@/app/admin/(protected)/logas/gedung/page';
+import LogasBuildingDetailPage from '@/app/admin/(protected)/logas/gedung/[id]/page';
 import LogasRoomsPage from '@/app/admin/(protected)/logas/ruangan/page';
 import { api } from '@/lib/api';
 import { getDbSnapshot, resetDbToSeed } from '@/lib/engine/db';
@@ -518,4 +519,130 @@ describe('MasterFormDrawer + M23 dirty guard & RoomRulesEditor role gating', () 
       screen.queryByText(/Dokumen Tambahan Tahap Pengajuan Gedung/i),
     ).not.toBeInTheDocument();
   });
+});
+
+describe('Fix Round 1 — 409 STALE_VERSION in PolicyDiffModal (M31) & MasterFormDrawer', () => {
+  it(
+    'keeps stale-conflict modal open in route mode (inDrawer=false) when 409 STALE_VERSION occurs inside M31 PolicyDiffModal',
+    async () => {
+      mockPathname = '/admin/logas/gedung/bld-gsg';
+      mockParams = { id: 'bld-gsg' };
+      renderWithAdminProviders(<LogasBuildingDetailPage />);
+
+      const nameInput = await screen.findByLabelText(/Nama Gedung/i);
+      fireEvent.change(nameInput, {
+        target: { value: 'Gedung Serba Guna Diperbarui' },
+      });
+
+      // Concurrent update by another session bumps building version while form is dirty
+      const currentBld = getDbSnapshot().buildings.find((b) => b.id === 'bld-gsg')!;
+      await api.admin.updateBuilding('bld-gsg', {
+        location: 'Lokasi Sesi Lain Terbaru',
+        expected_version: currentBld.version,
+      });
+
+      fireEvent.click(
+        screen.getByRole('button', { name: /^Simpan Perubahan$/i }),
+      );
+
+      // M31 PolicyDiffModal opens
+      const diffDialog = await screen.findByRole('dialog');
+      expect(
+        within(diffDialog).getByText(/Konfirmasi perubahan gedung/i),
+      ).toBeInTheDocument();
+
+      // Confirm inside M31 -> hits 409 STALE_VERSION -> M20 stale-conflict MUST stay open!
+      fireEvent.click(
+        within(diffDialog).getByRole('button', { name: /^Simpan Perubahan$/i }),
+      );
+
+      expect(
+        await screen.findByRole('heading', {
+          name: /Data gedung telah diperbarui/i,
+        }),
+      ).toBeInTheDocument();
+
+      // Reload button inside M20 refreshes the form to latest server state
+      fireEvent.click(
+        screen.getByRole('button', { name: /Muat Data Terbaru/i }),
+      );
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(await screen.findByLabelText(/Lokasi Gedung/i)).toHaveValue(
+        'Lokasi Sesi Lain Terbaru',
+      );
+    },
+    15000,
+  );
+
+  it(
+    'shows inline reload banner inside MasterFormDrawer (inDrawer=true) on 409 STALE_VERSION without unmounting drawer',
+    async () => {
+      mockPathname = '/admin/logas/ruangan';
+      renderWithAdminProviders(<LogasRoomsPage />);
+
+      const rulesButtons = await screen.findAllByRole('button', {
+        name: /Atur Aturan/i,
+      });
+      fireEvent.click(rulesButtons[0]!);
+
+      const drawer = await screen.findByRole('dialog');
+      const allowCrossSwitch = await within(drawer).findByRole('switch', {
+        name: /Izinkan pemohon lintas fakultas/i,
+      });
+      fireEvent.click(allowCrossSwitch);
+
+      // Concurrent policy update bumps version in DB
+      const targetRoomId = getDbSnapshot().rooms[0]!.id;
+      const currentPolicy = (await api.admin.getRoomPolicy(targetRoomId)).data;
+      await api.admin.updateRoomPolicy(targetRoomId, {
+        inherit_global: currentPolicy.inherit_global,
+        opening_hours: currentPolicy.opening_hours,
+        min_lead_time_hours: currentPolicy.min_lead_time_hours + 2,
+        max_lead_time_days: currentPolicy.max_lead_time_days,
+        max_duration_hours: currentPolicy.max_duration_hours,
+        buffer_minutes: currentPolicy.buffer_minutes,
+        allowed_applicant_categories: currentPolicy.allowed_applicant_categories,
+        allow_cross_faculty: currentPolicy.allow_cross_faculty,
+        requires_ditmawa_proof_on_acc:
+          currentPolicy.requires_ditmawa_proof_on_acc,
+        required_documents: currentPolicy.required_documents,
+        expected_version: currentPolicy.version,
+      });
+
+      fireEvent.click(
+        within(drawer).getByRole('button', { name: /^Simpan Aturan$/i }),
+      );
+
+      // Inline M31 diff confirmation inside drawer -> click Terapkan Aturan
+      const applyBtn = await within(drawer).findByRole('button', {
+        name: /^Terapkan Aturan$/i,
+      });
+      fireEvent.click(applyBtn);
+
+      // Drawer remains mounted and displays inline stale reload AlertBanner (min-h-[44px] CTA)
+      expect(
+        await within(drawer).findByText(
+          /Data berubah oleh sesi lain\. Muat ulang data terbaru sebelum melanjutkan\./i,
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(drawer).getByRole('button', { name: /Buka halaman penuh/i }),
+      ).toBeInTheDocument();
+
+      const reloadBtn = within(drawer).getByRole('button', {
+        name: /Muat Ulang Data/i,
+      });
+      expect(reloadBtn.className).toContain('min-h-[44px]');
+      fireEvent.click(reloadBtn);
+
+      await waitFor(() => {
+        expect(
+          within(drawer).queryByText(/Data berubah oleh sesi lain/i),
+        ).not.toBeInTheDocument();
+      });
+    },
+    15000,
+  );
 });

@@ -205,6 +205,9 @@ export function BuildingFormView({
     {},
   );
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const [staleVersionError, setStaleVersionError] = React.useState<
+    string | null
+  >(null);
   const [saving, setSaving] = React.useState(false);
   const [inlineDiffConfirm, setInlineDiffConfirm] = React.useState<{
     diffs: PolicyDiffRow[];
@@ -231,6 +234,8 @@ export function BuildingFormView({
   const loadBuildingDetail = React.useCallback(async () => {
     if (!buildingId) return;
     setError(null);
+    setStaleVersionError(null);
+    setSubmitError(null);
     try {
       const now = new Date();
       const fromIso = now.toISOString();
@@ -412,10 +417,11 @@ export function BuildingFormView({
     return errs;
   };
 
-  const executeUpdate = async () => {
-    if (!building) return;
+  const executeUpdate = async (): Promise<boolean> => {
+    if (!building) return true;
     setSaving(true);
     setSubmitError(null);
+    setStaleVersionError(null);
     try {
       const res = await api.admin.updateBuilding(building.id, {
         code: form.code.trim().toUpperCase(),
@@ -451,14 +457,22 @@ export function BuildingFormView({
       });
       await session?.refreshSession();
       onSuccess?.(updated);
+      return true;
     } catch (err: unknown) {
       if (isApiError(err) && err.status === 409 && err.code === 'STALE_VERSION') {
-        openOverlay('stale-conflict', {
-          title: 'Data gedung telah diperbarui',
-          message: err.message,
-          onReload: loadBuildingDetail,
-        });
-        return;
+        if (inDrawer) {
+          setInlineDiffConfirm(null);
+          setStaleVersionError(
+            'Data berubah oleh sesi lain. Muat ulang data terbaru sebelum melanjutkan.',
+          );
+        } else {
+          openOverlay('stale-conflict', {
+            title: 'Data gedung telah diperbarui',
+            message: err.message,
+            onReload: loadBuildingDetail,
+          });
+        }
+        return false;
       }
       if (isApiError(err) && err.field_errors) {
         setFieldErrors(err.field_errors);
@@ -594,9 +608,7 @@ export function BuildingFormView({
         diffs,
         dependencies: deps,
         confirmLabel: 'Simpan Perubahan',
-        onConfirm: async () => {
-          await executeUpdate();
-        },
+        onConfirm: () => executeUpdate(),
       });
       return;
     }
@@ -604,10 +616,11 @@ export function BuildingFormView({
     await executeUpdate().catch(() => {});
   };
 
-  const executeToggleActive = async (nextActive: boolean) => {
-    if (!building) return;
+  const executeToggleActive = async (nextActive: boolean): Promise<boolean> => {
+    if (!building) return true;
     setSaving(true);
     setSubmitError(null);
+    setStaleVersionError(null);
     try {
       const res = await api.admin.updateBuilding(building.id, {
         is_active: nextActive,
@@ -622,7 +635,17 @@ export function BuildingFormView({
       await session?.refreshSession();
       await loadBuildingDetail();
       onSuccess?.(res.data);
+      return true;
     } catch (err: unknown) {
+      if (isApiError(err) && err.status === 409 && err.code === 'STALE_VERSION') {
+        if (inDrawer) {
+          setInlineDeactivateConfirm(null);
+          setStaleVersionError(
+            'Data berubah oleh sesi lain. Muat ulang data terbaru sebelum melanjutkan.',
+          );
+          return false;
+        }
+      }
       setSubmitError(
         isApiError(err) || err instanceof Error
           ? err.message
@@ -899,6 +922,29 @@ export function BuildingFormView({
           disabled={saving}
         />
       </div>
+
+      {inDrawer && staleVersionError ? (
+        <AlertBanner
+          tone="danger"
+          title="Versi data telah berubah"
+          description={staleVersionError}
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              className="min-h-[44px]"
+              onClick={() => {
+                setStaleVersionError(null);
+                onDirtyChange?.(false);
+                void loadBuildingDetail();
+              }}
+              disabled={saving}
+            >
+              Muat Ulang Data
+            </Button>
+          }
+        />
+      ) : null}
 
       {submitError ? (
         <AlertBanner

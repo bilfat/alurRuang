@@ -46,9 +46,11 @@ export function PolicyDiffModal({
     setSubmitError(null);
     setPending(true);
     try {
-      await onConfirm(cleanReason);
+      const result = await onConfirm(cleanReason);
       setPending(false);
-      close();
+      if (result !== false) {
+        close();
+      }
     } catch (err: unknown) {
       setPending(false);
       if (isApiError(err)) {

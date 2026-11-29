@@ -185,7 +185,7 @@ export interface PolicyDiffModalProps {
   requireReason?: boolean;
   reasonLabel?: string;
   confirmLabel?: string;
-  onConfirm: (reason: string) => Promise<void> | void;
+  onConfirm: (reason: string) => Promise<boolean | void> | boolean | void;
 }
 
 export interface MobileNavDrawerProps {

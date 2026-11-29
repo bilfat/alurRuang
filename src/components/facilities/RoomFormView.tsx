@@ -147,6 +147,9 @@ export function RoomFormView({
     {},
   );
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const [staleVersionError, setStaleVersionError] = React.useState<
+    string | null
+  >(null);
   const [saving, setSaving] = React.useState(false);
 
   const amenitiesCatalog = React.useMemo(
@@ -156,6 +159,8 @@ export function RoomFormView({
 
   const loadData = React.useCallback(async () => {
     setError(null);
+    setStaleVersionError(null);
+    setSubmitError(null);
     setLoading(true);
     try {
       const bldRes = await api.admin.listBuildings({
@@ -423,10 +428,11 @@ export function RoomFormView({
     return errs;
   };
 
-  const executeUpdate = async () => {
-    if (!room) return;
+  const executeUpdate = async (): Promise<boolean> => {
+    if (!room) return true;
     setSaving(true);
     setSubmitError(null);
+    setStaleVersionError(null);
     try {
       const res = await api.admin.updateRoom(room.id, {
         code: form.code.trim().toUpperCase(),
@@ -469,14 +475,22 @@ export function RoomFormView({
         message: `${updated.name} (${updated.code}) telah diperbarui.`,
       });
       onSuccess?.(updated);
+      return true;
     } catch (err: unknown) {
       if (isApiError(err) && err.status === 409 && err.code === 'STALE_VERSION') {
-        openOverlay('stale-conflict', {
-          title: 'Data ruangan telah diperbarui',
-          message: err.message,
-          onReload: loadData,
-        });
-        return;
+        if (inDrawer) {
+          setInlineDiffConfirm(null);
+          setStaleVersionError(
+            'Data berubah oleh sesi lain. Muat ulang data terbaru sebelum melanjutkan.',
+          );
+        } else {
+          openOverlay('stale-conflict', {
+            title: 'Data ruangan telah diperbarui',
+            message: err.message,
+            onReload: loadData,
+          });
+        }
+        return false;
       }
       if (isApiError(err) && err.field_errors) {
         setFieldErrors(err.field_errors);
@@ -630,9 +644,7 @@ export function RoomFormView({
         diffs,
         dependencies: deps,
         confirmLabel: 'Simpan Perubahan',
-        onConfirm: async () => {
-          await executeUpdate();
-        },
+        onConfirm: () => executeUpdate(),
       });
       return;
     }
@@ -640,10 +652,11 @@ export function RoomFormView({
     await executeUpdate().catch(() => {});
   };
 
-  const executeToggleActive = async (nextActive: boolean) => {
-    if (!room) return;
+  const executeToggleActive = async (nextActive: boolean): Promise<boolean> => {
+    if (!room) return true;
     setSaving(true);
     setSubmitError(null);
+    setStaleVersionError(null);
     try {
       const res = await api.admin.updateRoom(room.id, {
         is_active: nextActive,
@@ -658,7 +671,17 @@ export function RoomFormView({
       setInlineDeactivateConfirm(null);
       await loadData();
       onSuccess?.(res.data);
+      return true;
     } catch (err: unknown) {
+      if (isApiError(err) && err.status === 409 && err.code === 'STALE_VERSION') {
+        if (inDrawer) {
+          setInlineDeactivateConfirm(null);
+          setStaleVersionError(
+            'Data berubah oleh sesi lain. Muat ulang data terbaru sebelum melanjutkan.',
+          );
+          return false;
+        }
+      }
       setSubmitError(
         isApiError(err) || err instanceof Error
           ? err.message
@@ -1012,6 +1035,29 @@ export function RoomFormView({
             {form.description || 'Deskripsi belum diisi.'}
           </p>
         </div>
+      ) : null}
+
+      {inDrawer && staleVersionError ? (
+        <AlertBanner
+          tone="danger"
+          title="Versi data telah berubah"
+          description={staleVersionError}
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              className="min-h-[44px]"
+              onClick={() => {
+                setStaleVersionError(null);
+                onDirtyChange?.(false);
+                void loadData();
+              }}
+              disabled={saving}
+            >
+              Muat Ulang Data
+            </Button>
+          }
+        />
       ) : null}
 
       {submitError ? (
