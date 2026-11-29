@@ -51,7 +51,11 @@ export function LogoutModal({
   }, [isDirty, onLoggedOut, replace]);
 
   if (isDirty) {
-    return null;
+    return (
+      <div className="sr-only">
+        <OverlayHeader title="Keluar dari akun" />
+      </div>
+    );
   }
 
   const handleLogout = async () => {

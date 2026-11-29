@@ -289,6 +289,13 @@ export function GlobalConfigManager() {
     }
 
     setPolicyValidationError(null);
+    if (
+      !policyDraft.effectiveDateYmd ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(policyDraft.effectiveDateYmd)
+    ) {
+      setPolicyValidationError('Tanggal mulai berlaku kebijakan wajib diisi.');
+      return;
+    }
     const effectiveIso = toWibIso(policyDraft.effectiveDateYmd, '00:00');
 
     openOverlay('policy-diff', {
@@ -687,7 +694,10 @@ export function GlobalConfigManager() {
               <Button
                 variant="secondary"
                 disabled={policyDiffs.length === 0}
-                onClick={() => setPolicyDraft(buildPolicyDraft(config))}
+                onClick={() => {
+                  setPolicyDraft(buildPolicyDraft(config));
+                  setPolicyValidationError(null);
+                }}
               >
                 Batalkan Draf
               </Button>

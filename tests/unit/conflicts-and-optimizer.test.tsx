@@ -20,7 +20,7 @@ import { getDbSnapshot, mutateDb, resetDbToSeed } from '@/lib/engine/db';
 import { recalculateConflicts } from '@/lib/engine/state-machine';
 import { SEED_CREDENTIALS } from '@/lib/engine/seed';
 import { registerQaHooks } from '@/lib/engine/test-hooks';
-import { extractWibDateAndTime } from '@/lib/ui/date-time';
+import { extractWibDateAndTime, toWibIso } from '@/lib/ui/date-time';
 
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
@@ -623,5 +623,82 @@ describe('F10 / F11 Fakultas scope isolation', () => {
     expect(
       await screen.findByText(/Kelompok konflik tidak dapat dibuka/i),
     ).toBeInTheDocument();
+  });
+
+  it('persists exact custom WIB expires_at timestamp from SendOfferModal', async () => {
+    await loginAs(SEED_CREDENTIALS.logasCoordinator);
+    const conflicts = await api.admin.listConflicts({});
+    const gsgGroup = conflicts.items.find((g) => g.room_id === 'room-gsg-utama')!;
+
+    mockPathname = `/admin/logas/konflik/${gsgGroup.id}`;
+    mockParams = { id: gsgGroup.id };
+
+    renderWithAdminProviders(<LogasConflictDetailPage />);
+
+    expect(
+      await screen.findByRole('heading', {
+        name: /Konflik Jadwal: Aula Utama GSG/i,
+      }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Alternatif Manual$/i }),
+    );
+    const m33 = await screen.findByRole('dialog');
+    fireEvent.change(
+      within(m33).getByLabelText(/Pengajuan yang dipulihkan/i),
+      { target: { value: 'app-gsg-b' } },
+    );
+    fireEvent.change(
+      within(m33).getByLabelText(/Ruangan kandidat tujuan/i),
+      { target: { value: 'room-aud-utama' } },
+    );
+    fireEvent.click(
+      within(m33).getByRole('button', { name: /^Validasi Kandidat$/i }),
+    );
+
+    await waitFor(() => {
+      expect(
+        within(screen.getByRole('dialog')).getByRole('heading', {
+          name: /Kirim penawaran alternatif/i,
+        }),
+      ).toBeInTheDocument();
+    });
+
+    const m18 = screen.getByRole('dialog');
+    fireEvent.change(
+      within(m18).getByLabelText(/Masa berlaku penawaran \(WIB\)/i),
+      { target: { value: 'custom' } },
+    );
+
+    const futureDate = extractWibDateAndTime(
+      new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString(),
+    )!.date;
+    const expectedIso = toWibIso(futureDate, '14:30');
+
+    fireEvent.change(within(m18).getByLabelText(/^Tanggal$/i), {
+      target: { value: futureDate },
+    });
+    fireEvent.change(within(m18).getByLabelText(/Jam \(WIB\)/i), {
+      target: { value: '14:30' },
+    });
+    fireEvent.click(
+      within(m18).getByRole('checkbox', {
+        name: /menggantikan dan membatalkan penawaran aktif sebelumnya/i,
+      }),
+    );
+    fireEvent.click(
+      within(m18).getByRole('button', { name: /^Kirim Penawaran$/i }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    const openOffer = getDbSnapshot().offers.find(
+      (o) => o.application_id === 'app-gsg-b' && o.status === 'OPEN',
+    );
+    expect(openOffer).toBeDefined();
+    expect(openOffer?.expires_at).toBe(expectedIso);
   });
 });

@@ -16,9 +16,13 @@ import {
   FileText,
   Send,
 } from 'lucide-react';
-import { api, isApiError } from '@/lib/api';
+import { api, fetchAllPages, isApiError } from '@/lib/api';
 import { formatCapacity, formatWibInterval } from '@/lib/ui/date-time';
-import type { Application, ApplicationDocument } from '@/types/domain';
+import type {
+  Application,
+  ApplicationDocument,
+  RequiredDocumentSpec,
+} from '@/types/domain';
 import { useOverlay } from '@/components/overlays/OverlayContext';
 import { useToast } from '@/components/overlays/ToastContext';
 import {
@@ -48,6 +52,59 @@ interface PendingDocReplacement {
   filename: string;
   sizeBytes: number;
   file: File;
+}
+
+interface RevisionDocumentSlot {
+  kind: string;
+  label: string;
+  allowedMimeTypes: string[];
+  maxSizeMb: number;
+  existingDoc?: ApplicationDocument;
+}
+
+const SERVER_FIELD_TO_REVISION_KEY: Record<string, string> = {
+  event_name: 'eventName',
+  eventName: 'eventName',
+  event_description: 'eventDescription',
+  eventDescription: 'eventDescription',
+  participant_count: 'participantCount',
+  participantCount: 'participantCount',
+  notes: 'notes',
+  change_summary: 'changeSummary',
+  changeSummary: 'changeSummary',
+};
+
+const KNOWN_REVISION_FIELD_IDS = new Set([
+  'eventName',
+  'eventDescription',
+  'participantCount',
+  'notes',
+  'changeSummary',
+]);
+
+const NON_DOC_REVISION_FIELDS = new Set([
+  'event_name',
+  'event_description',
+  'participant_count',
+  'required_amenities',
+  'notes',
+  'schedule',
+  'start_iso',
+  'end_iso',
+  'room_id',
+]);
+
+function mapRevisionServerFieldErrors(
+  fieldErrors: Record<string, string>,
+): Record<string, string> {
+  const mapped: Record<string, string> = {};
+  for (const [key, message] of Object.entries(fieldErrors)) {
+    const normalizedKey = SERVER_FIELD_TO_REVISION_KEY[key] ?? key;
+    if (!mapped[normalizedKey]) {
+      mapped[normalizedKey] = message;
+    }
+  }
+  return mapped;
 }
 
 export function RevisionForm({ application: app, onRefresh }: RevisionFormProps) {
@@ -95,6 +152,76 @@ export function RevisionForm({ application: app, onRefresh }: RevisionFormProps)
     () => (app.documents ?? []).filter((d) => d.is_active),
     [app.documents],
   );
+  const [policyDocs, setPolicyDocs] = React.useState<RequiredDocumentSpec[]>([]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    fetchAllPages((page, page_size) =>
+      api.public.listFacilities({
+        building_id: app.building_id,
+        page,
+        page_size,
+      }),
+    )
+      .then((items) => {
+        if (cancelled) return;
+        const matched = items.find((f) => f.id === app.room_id);
+        setPolicyDocs(matched?.policy.required_documents ?? []);
+      })
+      .catch(() => {
+        // Fallback to active documents and requested_revision_fields
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [app.building_id, app.room_id]);
+
+  const documentSlots = React.useMemo<RevisionDocumentSlot[]>(() => {
+    const policyByKind = new Map(policyDocs.map((spec) => [spec.kind, spec]));
+    const slots: RevisionDocumentSlot[] = [];
+    const seenKinds = new Set<string>();
+
+    for (const doc of activeDocs) {
+      seenKinds.add(doc.kind);
+      const spec = policyByKind.get(doc.kind);
+      slots.push({
+        kind: doc.kind,
+        label: doc.label,
+        allowedMimeTypes: spec?.allowed_mime_types ?? ['application/pdf'],
+        maxSizeMb: spec
+          ? Math.max(1, Math.round(spec.max_size_bytes / (1024 * 1024)))
+          : 10,
+        existingDoc: doc,
+      });
+    }
+
+    for (const spec of policyDocs) {
+      if (spec.stage === 'BUILDING_SUBMIT' && app.booking_status === 'NOT_SUBMITTED') {
+        continue;
+      }
+      if (seenKinds.has(spec.kind)) continue;
+      seenKinds.add(spec.kind);
+      slots.push({
+        kind: spec.kind,
+        label: spec.label,
+        allowedMimeTypes: spec.allowed_mime_types,
+        maxSizeMb: Math.max(1, Math.round(spec.max_size_bytes / (1024 * 1024))),
+      });
+    }
+
+    for (const field of app.requested_revision_fields ?? []) {
+      if (NON_DOC_REVISION_FIELDS.has(field) || seenKinds.has(field)) continue;
+      seenKinds.add(field);
+      slots.push({
+        kind: field,
+        label: getRevisionFieldLabel(field),
+        allowedMimeTypes: ['application/pdf'],
+        maxSizeMb: 10,
+      });
+    }
+
+    return slots;
+  }, [activeDocs, policyDocs, app.requested_revision_fields, app.booking_status]);
 
   const fieldDiffs = React.useMemo(() => {
     const diffs: Array<{ label: string; before: string; after: string }> = [];
@@ -193,27 +320,32 @@ export function RevisionForm({ application: app, onRefresh }: RevisionFormProps)
       ? 'Karena Anda mengubah nama kegiatan atau dokumen surat/proposal utama, persetujuan surat aktif akan diperiksa ulang sesuai kebijakan.'
       : `Perbaikan operasional ini akan dikirim kembali ke ${targetReviewerLabel} sambil mempertahankan persetujuan surat aktif.`;
 
-  const handleOpenReplaceDoc = (doc: ApplicationDocument) => {
+  const handleOpenReplaceDoc = (slot: RevisionDocumentSlot) => {
+    const existing = slot.existingDoc;
     openOverlay('file-replace', {
-      fileLabel: doc.label,
-      currentFilename: replacements[doc.kind]?.filename ?? doc.filename,
-      currentVersion: doc.version,
-      currentSizeBytes: replacements[doc.kind]?.sizeBytes ?? doc.size_bytes,
-      allowedMimeTypes: ['application/pdf'],
-      maxSizeMb: 10,
-      allowRemove: Boolean(replacements[doc.kind]),
+      fileLabel: slot.label,
+      currentFilename:
+        replacements[slot.kind]?.filename ??
+        existing?.filename ??
+        'Belum ada berkas terunggah',
+      currentVersion: existing?.version,
+      currentSizeBytes:
+        replacements[slot.kind]?.sizeBytes ?? existing?.size_bytes,
+      allowedMimeTypes: slot.allowedMimeTypes,
+      maxSizeMb: slot.maxSizeMb,
+      allowRemove: Boolean(replacements[slot.kind]),
       onReplace: async (file) => {
         const uploaded = await api.public.uploadTemporaryFile(file, {
-          kind: doc.kind,
-          label: doc.label,
+          kind: slot.kind,
+          label: slot.label,
           filename: file.name,
           mime_type: file.type || 'application/pdf',
         });
         setReplacements((prev) => ({
           ...prev,
-          [doc.kind]: {
-            kind: doc.kind,
-            label: doc.label,
+          [slot.kind]: {
+            kind: slot.kind,
+            label: slot.label,
             uploadId: uploaded.upload_id,
             filename: uploaded.filename,
             sizeBytes: uploaded.size_bytes,
@@ -223,13 +355,15 @@ export function RevisionForm({ application: app, onRefresh }: RevisionFormProps)
         toast({
           tone: 'info',
           title: 'Berkas pengganti siap dikirim',
-          message: 'Berkas lama tetap aktif hingga Anda mengirim revisi.',
+          message: existing
+            ? 'Berkas lama tetap aktif hingga Anda mengirim revisi.'
+            : 'Berkas tambahan siap disertakan saat Anda mengirim revisi.',
         });
       },
       onRemove: () => {
         setReplacements((prev) => {
           const next = { ...prev };
-          delete next[doc.kind];
+          delete next[slot.kind];
           return next;
         });
       },
@@ -303,7 +437,7 @@ export function RevisionForm({ application: app, onRefresh }: RevisionFormProps)
           router.push(`/pengajuan/${app.id}`);
         } catch (err: unknown) {
           if (isApiError(err) && err.status === 422 && err.field_errors) {
-            setErrors(err.field_errors);
+            setErrors(mapRevisionServerFieldErrors(err.field_errors));
           }
           throw err;
         }
@@ -312,7 +446,7 @@ export function RevisionForm({ application: app, onRefresh }: RevisionFormProps)
   };
 
   const errorList = Object.entries(errors).map(([key, message]) => ({
-    fieldId: key === 'general' ? undefined : `rev-${key}`,
+    fieldId: KNOWN_REVISION_FIELD_IDS.has(key) ? `rev-${key}` : undefined,
     message,
   }));
 
@@ -519,6 +653,7 @@ export function RevisionForm({ application: app, onRefresh }: RevisionFormProps)
                   onChange={(e) => setNotes(e.target.value)}
                   maxLength={1000}
                   showCount
+                  error={errors.notes}
                 />
               </div>
 
@@ -539,18 +674,19 @@ export function RevisionForm({ application: app, onRefresh }: RevisionFormProps)
             description="Dokumen lama tetap tersimpan sebagai riwayat; berkas pengganti akan tercatat sebagai versi baru."
           >
             <div className="space-y-3">
-              {activeDocs.map((doc) => {
-                const needsReplace = requestedFields.has(doc.kind);
-                const pendingRepl = replacements[doc.kind];
+              {documentSlots.map((slot) => {
+                const doc = slot.existingDoc;
+                const needsReplace = requestedFields.has(slot.kind);
+                const pendingRepl = replacements[slot.kind];
                 return (
                   <div
-                    key={doc.id}
+                    key={doc?.id ?? `slot-${slot.kind}`}
                     className="flex flex-wrap items-start justify-between gap-3 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface)] p-4"
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-[14px] font-semibold text-[var(--text-primary)]">
-                          {doc.label}
+                          {slot.label}
                         </p>
                         <ToneBadge
                           tone={
@@ -569,47 +705,61 @@ export function RevisionForm({ application: app, onRefresh }: RevisionFormProps)
                           }
                           label={
                             pendingRepl
-                              ? 'Berkas pengganti siap'
+                              ? doc
+                                ? 'Berkas pengganti siap'
+                                : 'Berkas siap diunggah'
                               : needsReplace
-                                ? 'Perlu diganti'
-                                : 'Dipertahankan'
+                                ? doc
+                                  ? 'Perlu diganti'
+                                  : 'Perlu diunggah'
+                                : doc
+                                  ? 'Dipertahankan'
+                                  : 'Opsional'
                           }
                         />
                       </div>
                       <p className="break-words text-[13px] text-[var(--text-secondary)]">
-                        Aktif saat ini: {doc.filename} (v{doc.version})
+                        {doc
+                          ? `Aktif saat ini: ${doc.filename} (v${doc.version})`
+                          : 'Belum ada berkas terunggah pada pengajuan awal.'}
                       </p>
                       {pendingRepl ? (
                         <p className="break-words text-[13px] font-medium text-[var(--info-fg)]">
-                          Pengganti: {pendingRepl.filename}
+                          {doc ? 'Pengganti' : 'Siap diunggah'}: {pendingRepl.filename}
                         </p>
                       ) : null}
                     </div>
 
                     <div className="flex shrink-0 flex-wrap items-center gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        leadingIcon={<Eye className="h-4 w-4" />}
-                        onClick={() =>
-                          openOverlay('document-viewer', {
-                            mode: 'private-document',
-                            documentId: doc.id,
-                            title: doc.label,
-                            version: doc.version,
-                            filename: doc.filename,
-                          })
-                        }
-                      >
-                        Pratinjau
-                      </Button>
+                      {doc ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          leadingIcon={<Eye className="h-4 w-4" />}
+                          onClick={() =>
+                            openOverlay('document-viewer', {
+                              mode: 'private-document',
+                              documentId: doc.id,
+                              title: doc.label,
+                              version: doc.version,
+                              filename: doc.filename,
+                            })
+                          }
+                        >
+                          Pratinjau
+                        </Button>
+                      ) : null}
                       <Button
                         variant={needsReplace ? 'primary' : 'secondary'}
                         size="sm"
                         leadingIcon={<FileText className="h-4 w-4" />}
-                        onClick={() => handleOpenReplaceDoc(doc)}
+                        onClick={() => handleOpenReplaceDoc(slot)}
                       >
-                        {pendingRepl ? 'Ubah Pengganti' : 'Ganti Berkas'}
+                        {pendingRepl
+                          ? 'Ubah Pengganti'
+                          : doc
+                            ? 'Ganti Berkas'
+                            : 'Unggah Berkas'}
                       </Button>
                     </div>
                   </div>

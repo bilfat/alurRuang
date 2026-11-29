@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import {
   api,
+  fetchAllPages,
   isApiError,
   type PublicFacilityItem,
   type RecoveryPreviewResult,
@@ -26,6 +27,7 @@ import {
   extractWibDateAndTime,
   formatCapacity,
   formatWibInterval,
+  isPastEndTime,
   toWibIso,
 } from '@/lib/ui/date-time';
 import type { Application, DocumentImpactKind } from '@/types/domain';
@@ -78,7 +80,9 @@ export function RecoveryComparisonView({
   const endParam = searchParams.get('end') ?? undefined;
 
   const canRecover =
-    app.request_lifecycle === 'ACTIVE' && app.booking_status !== 'CONFIRMED';
+    app.request_lifecycle === 'ACTIVE' &&
+    app.booking_status !== 'CONFIRMED' &&
+    !isPastEndTime(app.end_iso);
 
   const origStart = extractWibDateAndTime(app.start_iso);
   const origEnd = extractWibDateAndTime(app.end_iso);
@@ -130,8 +134,10 @@ export function RecoveryComparisonView({
 
     const init = async () => {
       try {
-        const facRes = await api.public.listFacilities({ page: 1, page_size: 50 });
-        if (!cancelled) setFacilities(facRes.items);
+        const allFacilities = await fetchAllPages((page, page_size) =>
+          api.public.listFacilities({ page, page_size }),
+        );
+        if (!cancelled) setFacilities(allFacilities);
 
         if (offerIdParam) {
           const offers = await api.guest.listOffers();
@@ -422,6 +428,27 @@ export function RecoveryComparisonView({
         preview.before.end_iso !== preview.after.end_iso),
   );
   const hasAnyChange = roomChanged || timeChanged;
+
+  if (!canRecover) {
+    return (
+      <div className="mx-auto max-w-[680px] space-y-6 px-4 py-10 md:px-6">
+        <Card padding="lg" className="space-y-4">
+          <AlertBanner
+            tone="info"
+            title="Pemulihan pengajuan tidak tersedia"
+            description="Perubahan jadwal atau ruangan hanya tersedia untuk pengajuan aktif yang belum terkonfirmasi dan waktu kegiatannya belum berlalu."
+          />
+          <Link
+            href={`/pengajuan/${app.id}`}
+            className="btn btn-primary min-h-[44px]"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Kembali ke Detail Pengajuan</span>
+          </Link>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-[var(--public-max)] space-y-6 px-4 py-8 md:px-6 md:py-10 min-[1200px]:px-8">

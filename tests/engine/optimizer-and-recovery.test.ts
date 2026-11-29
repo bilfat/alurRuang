@@ -503,5 +503,28 @@ describe('AlurRuang Engine — Deterministic Optimizer, Cross-Unit Recovery & QA
 
     const persistedJob = await api.admin.getOptimizationJob(finished.id);
     expect(persistedJob.status).toBe('STALE');
+
+    // Post-resolution: ConflictGroup is gone, yet out-of-scope admins MUST still get 403 FORBIDDEN_SCOPE
+    expect(
+      getDbSnapshot().conflictGroups.find((g) => g.id === fifConflict.id),
+    ).toBeUndefined();
+    await api.auth.logout();
+
+    await api.auth.login({
+      email: SEED_CREDENTIALS.facultyFeb.email,
+      password: SEED_CREDENTIALS.facultyFeb.password,
+    });
+    await expect(
+      api.admin.getOptimizationJob(finished.id),
+    ).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN_SCOPE' });
+    await api.auth.logout();
+
+    await api.auth.login({
+      email: SEED_CREDENTIALS.logasGsg.email,
+      password: SEED_CREDENTIALS.logasGsg.password,
+    });
+    await expect(
+      api.admin.getOptimizationJob(finished.id),
+    ).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN_SCOPE' });
   });
 });

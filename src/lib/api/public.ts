@@ -288,7 +288,9 @@ export const publicApi = {
         ? file.name
         : `${meta.kind}.pdf`);
     const mimeType = meta.mime_type || file.type || 'application/pdf';
-    const isPhoto = meta.kind === 'facility_photo';
+    const isPhoto = ['facility_photo', 'foto_gedung', 'foto_ruangan'].includes(
+      meta.kind,
+    );
     const allowedMimes = isPhoto
       ? ['image/jpeg', 'image/png', 'image/webp']
       : cfg.allowed_document_mime_types;

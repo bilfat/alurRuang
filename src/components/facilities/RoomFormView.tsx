@@ -17,7 +17,7 @@ import {
   SlidersVertical,
   UploadCloud,
 } from 'lucide-react';
-import { api, isApiError } from '@/lib/api';
+import { api, fetchAllPages, isApiError } from '@/lib/api';
 import { getDbSnapshot } from '@/lib/engine/db';
 import { formatCapacity, isPastEndTime } from '@/lib/ui/date-time';
 import { GeometricFacilityPlaceholder } from '@/components/facilities/GeometricFacilityPlaceholder';
@@ -170,20 +170,22 @@ export function RoomFormView({
       setBuildings(bldRes.items);
 
       if (roomId) {
-        const [roomRes, appRes] = await Promise.all([
+        const [roomRes, activeApps] = await Promise.all([
           api.admin.getRoom(roomId),
-          api.admin.listApplications({
-            room_id: roomId,
-            request_lifecycle: 'ACTIVE',
-            page: 1,
-            page_size: 50,
-          }),
+          fetchAllPages((page, page_size) =>
+            api.admin.listApplications({
+              room_id: roomId,
+              request_lifecycle: 'ACTIVE',
+              page,
+              page_size,
+            }),
+          ),
         ]);
         const r = roomRes.data;
         setRoom(r);
 
         const now = new Date().toISOString();
-        const activeFuture = appRes.items.filter(
+        const activeFuture = activeApps.filter(
           (a) => a.request_lifecycle === 'ACTIVE' && !isPastEndTime(a.end_iso, now),
         );
         setActiveAppCount(activeFuture.length);

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import {
   api,
+  fetchAllPages,
   isApiError,
   type PublicFacilityItem,
 } from '@/lib/api';
@@ -170,13 +171,15 @@ export function AlternativesListView({
     setSelfError(null);
     setSearchingSelf(true);
     try {
-      const [facRes, availRes] = await Promise.all([
-        api.public.listFacilities({
-          min_capacity: app.participant_count,
-          amenities: app.required_amenities,
-          page: 1,
-          page_size: 50,
-        }),
+      const [allFacilities, availRes] = await Promise.all([
+        fetchAllPages((page, page_size) =>
+          api.public.listFacilities({
+            min_capacity: app.participant_count,
+            amenities: app.required_amenities,
+            page,
+            page_size,
+          }),
+        ),
         api.public.getAvailability({
           date_from: toWibIso(searchDate, '00:00'),
           date_to: toWibIso(searchDate, '23:59'),
@@ -184,7 +187,7 @@ export function AlternativesListView({
       ]);
 
       const candidates: SelfServiceCandidate[] = [];
-      for (const room of facRes.items) {
+      for (const room of allFacilities) {
         if (!room.policy.allowed_applicant_categories.includes(app.applicant.category)) {
           continue;
         }

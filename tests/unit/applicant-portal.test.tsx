@@ -7,12 +7,14 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { ClientBootstrap } from '@/components/overlays/ClientBootstrap';
 import { AlternativesListView } from '@/components/applications/AlternativesListView';
 import { GuestAccessGate } from '@/components/applications/GuestAccessGate';
 import { PrivateDetailView } from '@/components/applications/PrivateDetailView';
 import { RecoveryComparisonView } from '@/components/applications/RecoveryComparisonView';
+import { RevisionForm } from '@/components/applications/RevisionForm';
 import { SubmitBuildingView } from '@/components/applications/SubmitBuildingView';
 import { TrackingLookup } from '@/components/applications/TrackingLookup';
 import { TrackingResultsView } from '@/components/applications/TrackingResultsView';
@@ -597,5 +599,72 @@ describe('Fix Round 1 — P09 timeline/CTA priority, P12 self-service validation
         'Waktu mulai alternatif tidak boleh berada di masa lalu.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('maps server 422 snake_case field_errors and renders optional policy document slots in RevisionForm', async () => {
+    mutateDb((draft) => {
+      const target = draft.applications.find((a) => a.id === 'app-02');
+      if (target) {
+        target.requested_revision_fields = [
+          'participant_count',
+          'dokumen_pendukung',
+        ];
+      }
+    });
+
+    await api.guest.exchangeAccess({
+      access_code: SEED_GUEST_CODES['app-02']!,
+      application_id: 'app-02',
+    });
+    const { data: revApp } = await api.guest.getApplication('app-02');
+
+    render(
+      <ClientBootstrap>
+        <RevisionForm application={revApp} onRefresh={async () => {}} />
+      </ClientBootstrap>,
+    );
+
+    // Optional policy document slot requested by reviewer (not in initial submission) renders cleanly
+    await waitFor(() => {
+      expect(
+        screen.getAllByText(/Dokumen Pendukung/i).length,
+      ).toBeGreaterThanOrEqual(2);
+    });
+    expect(
+      screen.getByText(/Belum ada berkas terunggah pada pengajuan awal/i),
+    ).toBeInTheDocument();
+
+    // Set participant_count above room capacity so server returns 422 { field_errors: { participant_count: ... } }
+    const participantInput = screen.getByLabelText(/Perkiraan Jumlah Peserta/i);
+    fireEvent.change(participantInput, { target: { value: '99999' } });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Kirim Revisi$/i }),
+    );
+    const modal = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(modal).getByRole('checkbox', {
+        name: /Saya menyatakan perubahan data dan dokumen revisi/i,
+      }),
+    );
+    fireEvent.click(
+      within(modal).getByRole('button', { name: /^Kirim Revisi$/i }),
+    );
+
+    // Server returns 422 { field_errors: { participant_count: ... } }
+    await waitFor(() => {
+      expect(
+        within(modal).getByText(/melebihi kapasitas ruangan/i),
+      ).toBeInTheDocument();
+    });
+    fireEvent.click(within(modal).getByRole('button', { name: /^Batal$/i }));
+
+    // Verify mapped participantCount inline error renders on the input & FormErrorSummary
+    await waitFor(() => {
+      expect(
+        screen.getAllByText(/melebihi kapasitas ruangan/i).length,
+      ).toBeGreaterThanOrEqual(2);
+    });
+    expect(participantInput).toHaveAttribute('aria-invalid', 'true');
   });
 });

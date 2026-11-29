@@ -526,6 +526,21 @@ export const superApi = {
         });
       }
 
+      if (target.id === actor.id) {
+        throw new ApiClientError({
+          status: 409,
+          code: 'SELF_ACTIVATION_RESET_FORBIDDEN',
+          message:
+            'Gunakan menu Ubah Sandi pada profil untuk mengubah kata sandi akun Anda sendiri.',
+        });
+      }
+
+      assertLastAdminGuards(db, target, {
+        is_active: false,
+        role: target.role,
+        unit_ids: target.assignment.unit_ids,
+      });
+
       const { plainToken, record } = createActivationTokenInDb(db, target.id);
       target.activation_pending = true;
       target.version += 1;

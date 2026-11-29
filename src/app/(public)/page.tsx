@@ -471,7 +471,7 @@ export default function HomePage() {
               <h3 className="heading-3 text-[var(--text-primary)]">
                 Fasilitas Umum Kampus
               </h3>
-              <p className="text-[14px] leading-[22px] text-[var(--text-secondary)]">
+              <p className="max-w-[65ch] text-[14px] leading-[22px] text-[var(--text-secondary)]">
                 Gedung Serba Guna, Auditorium, dan ruang kegiatan lintas
                 organisasi. Surat permohonan diperiksa terlebih dahulu oleh{' '}
                 <strong className="text-[var(--text-primary)]">Ditmawa</strong>{' '}
@@ -505,7 +505,7 @@ export default function HomePage() {
               <h3 className="heading-3 text-[var(--text-primary)]">
                 Fasilitas Fakultas
               </h3>
-              <p className="text-[14px] leading-[22px] text-[var(--text-secondary)]">
+              <p className="max-w-[65ch] text-[14px] leading-[22px] text-[var(--text-secondary)]">
                 Ruang seminar, laboratorium, dan aula milik fakultas terkait.
                 Pemeriksaan surat permohonan dan konfirmasi jadwal dilakukan
                 secara{' '}
@@ -588,7 +588,11 @@ export default function HomePage() {
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
                 {featuredRooms.map((facility, idx) =>
                   reduceMotion || idx >= 5 ? (
-                    <FacilityCard key={facility.id} facility={facility} />
+                    <FacilityCard
+                      key={facility.id}
+                      facility={facility}
+                      headingAs="h3"
+                    />
                   ) : (
                     <motion.div
                       key={facility.id}
@@ -601,7 +605,11 @@ export default function HomePage() {
                         ease: MOTION_EASE_ENTER,
                       }}
                     >
-                      <FacilityCard facility={facility} className="h-full" />
+                      <FacilityCard
+                        facility={facility}
+                        headingAs="h3"
+                        className="h-full"
+                      />
                     </motion.div>
                   ),
                 )}
@@ -720,7 +728,7 @@ export default function HomePage() {
                   Konflik & Pemulihan Jadwal
                 </h3>
               </div>
-              <p className="mt-2 text-[13px] leading-[21px] text-[var(--text-primary)]">
+              <p className="mt-2 max-w-[65ch] text-[13px] leading-[21px] text-[var(--text-primary)]">
                 Bila beberapa kegiatan mengincar slot yang sama atau slot asal
                 lebih dulu terisi, pengajuan tidak otomatis hilang. Pengelola
                 dapat mengirim <strong>tawaran alternatif</strong> jadwal atau
@@ -740,7 +748,7 @@ export default function HomePage() {
               <h2 className="heading-2 text-[var(--text-primary)]">
                 Pertanyaan yang Sering Diajukan
               </h2>
-              <p className="text-[15px] leading-[24px] text-[var(--text-secondary)]">
+              <p className="max-w-[65ch] text-[15px] leading-[24px] text-[var(--text-secondary)]">
                 Pelajari aturan status, keamanan kode akses privat, serta cara
                 melacak permohonan yang sudah dikirim.
               </p>
@@ -790,7 +798,7 @@ export default function HomePage() {
                       />
                     </button>
                     <AccordionContent open={isOpen} id={panelId}>
-                      <div className="px-5 pb-4 text-[14px] leading-[22px] text-[var(--text-secondary)]">
+                      <div className="max-w-[68ch] px-5 pb-4 text-[14px] leading-[22px] text-[var(--text-secondary)]">
                         {item.answer}
                       </div>
                     </AccordionContent>

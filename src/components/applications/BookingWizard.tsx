@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import {
   api,
+  fetchAllPages,
   isApiError,
   type PublicAvailabilityEntry,
   type PublicFacilityItem,
@@ -222,11 +223,13 @@ export function BookingWizard() {
     setLoadingCatalog(true);
     setCatalogError(null);
     try {
-      const [facRes, cfg] = await Promise.all([
-        api.public.listFacilities({ page: 1, page_size: 50 }),
+      const [allFacilities, cfg] = await Promise.all([
+        fetchAllPages((page, page_size) =>
+          api.public.listFacilities({ page, page_size }),
+        ),
         api.public.getPublicConfig(),
       ]);
-      setFacilities(facRes.items);
+      setFacilities(allFacilities);
       setMaxUploadSizeMb(cfg.max_upload_size_mb);
     } catch (err: unknown) {
       setCatalogError(
@@ -1137,7 +1140,7 @@ export function BookingWizard() {
                   />
 
                   {selectedRoom ? (
-                    <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--slate-50)] p-4 space-y-2.5">
+                    <div className="space-y-2.5 border-t border-[var(--border-subtle)] bg-[var(--slate-50)] p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-[14px] font-semibold text-[var(--text-primary)]">
                           Alur Persetujuan Otomatis
@@ -1186,7 +1189,7 @@ export function BookingWizard() {
                   {selectedRoom && form.dateYmd && form.startTime && form.endTime ? (
                     <div aria-live="polite">
                       {checkingAvailability ? (
-                        <div className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--slate-50)] px-4 py-3 text-[13px] text-[var(--text-secondary)]">
+                        <div className="flex items-center gap-2 bg-[var(--slate-50)] px-4 py-3 text-[13px] text-[var(--text-secondary)]">
                           <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
                           <span>Memeriksa ketersediaan jadwal ruangan…</span>
                         </div>
@@ -1445,7 +1448,7 @@ export function BookingWizard() {
                   ) : null}
 
                   {/* Optimizer flexibility preferences */}
-                  <div className="space-y-4 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--slate-50)] p-4">
+                  <div className="space-y-4 border-t border-[var(--border-subtle)] bg-[var(--slate-50)] p-4">
                     <div className="space-y-1">
                       <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
                         Preferensi Fleksibilitas (Opsional)
@@ -1572,7 +1575,7 @@ export function BookingWizard() {
                         <div
                           key={spec.kind}
                           id={`wizard-doc_${spec.kind}`}
-                          className="space-y-2.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--slate-50)]/40 p-4"
+                          className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0"
                         >
                           <FileUpload
                             label={spec.label}
@@ -1692,9 +1695,9 @@ export function BookingWizard() {
                     />
                   ) : null}
 
-                  <div className="space-y-4">
+                  <div className="divide-y divide-[var(--border-subtle)]">
                     {/* Review Section 1 */}
-                    <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] p-4">
+                    <div className="pb-4">
                       <div className="mb-3 flex items-center justify-between gap-2">
                         <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
                           Fasilitas & Jadwal WIB
@@ -1736,7 +1739,7 @@ export function BookingWizard() {
                     </div>
 
                     {/* Review Section 2 */}
-                    <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] p-4">
+                    <div className="py-4">
                       <div className="mb-3 flex items-center justify-between gap-2">
                         <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
                           Data Pemohon
@@ -1776,7 +1779,7 @@ export function BookingWizard() {
                     </div>
 
                     {/* Review Section 3 */}
-                    <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] p-4">
+                    <div className="py-4">
                       <div className="mb-3 flex items-center justify-between gap-2">
                         <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
                           Detail Kegiatan
@@ -1828,7 +1831,7 @@ export function BookingWizard() {
                     </div>
 
                     {/* Review Section 4 */}
-                    <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] p-4">
+                    <div className="pt-4">
                       <div className="mb-3 flex items-center justify-between gap-2">
                         <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
                           Dokumen Terlampir ({successfulUploadIds.length} berkas)
@@ -1849,7 +1852,7 @@ export function BookingWizard() {
                             .map((u) => (
                               <li
                                 key={u.localId}
-                                className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] bg-[var(--slate-50)] px-3 py-2 text-[13px]"
+                                className="flex items-center justify-between gap-3 bg-[var(--slate-50)] px-3 py-2 text-[13px]"
                               >
                                 <div className="min-w-0">
                                   <p className="font-semibold text-[var(--text-primary)]">
@@ -1870,7 +1873,7 @@ export function BookingWizard() {
                     </div>
                   </div>
 
-                  <div className="space-y-2 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--slate-50)] p-4">
+                  <div className="space-y-2 border-t border-[var(--border-subtle)] bg-[var(--slate-50)] p-4">
                     <Checkbox
                       id="wizard-consentAccepted"
                       label={
@@ -2038,7 +2041,7 @@ export function BookingWizard() {
                 </div>
               </div>
 
-              <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--slate-50)] p-3 text-[12px] leading-[18px] text-[var(--text-secondary)]">
+              <div className="border-t border-[var(--border-subtle)] bg-[var(--slate-50)] p-3 text-[12px] leading-[18px] text-[var(--text-secondary)]">
                 <div className="flex items-start gap-2">
                   <ShieldCheck
                     className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]"

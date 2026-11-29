@@ -323,4 +323,32 @@ describe('S05 / S06 / M37: Strictly Read-Only Mode Demo & Redacted Audit Log', (
       within(dialog).queryByRole('button', { name: /Hapus|Ubah|Edit|Simpan/i }),
     ).toBeNull();
   });
+
+  it('rejects generateActivationToken self-reset and last-admin reset with 409', async () => {
+    const me = await api.auth.getMe();
+
+    // Self-reset must reject 409 without invalidating current session
+    await expect(
+      api.super.generateActivationToken(me.data.id),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'SELF_ACTIVATION_RESET_FORBIDDEN',
+    });
+    const stillMe = await api.auth.getMe();
+    expect(stillMe.data.id).toBe(me.data.id);
+
+    // Last active unit admin reset must reject 409 LAST_UNIT_ADMIN
+    const accounts = await api.super.listAccounts({ page: 1, page_size: 50 });
+    const fifAdmin = accounts.items.find(
+      (a) => a.role === 'FACULTY' && a.assignment.unit_ids.includes('unit-fif'),
+    )!;
+    expect(fifAdmin).toBeDefined();
+
+    await expect(
+      api.super.generateActivationToken(fifAdmin.id),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'LAST_UNIT_ADMIN',
+    });
+  });
 });

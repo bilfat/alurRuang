@@ -13,7 +13,7 @@ import {
   RotateCcw,
   SlidersHorizontal,
 } from 'lucide-react';
-import { api, isApiError } from '@/lib/api';
+import { api, fetchAllPages, isApiError } from '@/lib/api';
 import { subscribeDb } from '@/lib/engine/db';
 import {
   extractWibDateAndTime,
@@ -360,22 +360,9 @@ async function fetchAllScopedApplications(params: {
   building_id?: string;
   unit_id?: string;
 }): Promise<Application[]> {
-  const first = await api.admin.listApplications({
-    ...params,
-    page: 1,
-    page_size: 50,
-  });
-  const all = [...first.items];
-  const totalPages = Math.ceil(first.total / 50);
-  for (let p = 2; p <= totalPages; p += 1) {
-    const next = await api.admin.listApplications({
-      ...params,
-      page: p,
-      page_size: 50,
-    });
-    all.push(...next.items);
-  }
-  return all;
+  return fetchAllPages((page, page_size) =>
+    api.admin.listApplications({ ...params, page, page_size }),
+  );
 }
 
 export function AdminInboxTable({

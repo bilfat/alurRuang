@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import {
   api,
+  fetchAllPages,
   isApiError,
   type PublicAvailabilityEntry,
   type PublicFacilityItem,
@@ -395,13 +396,15 @@ export function CalendarWorkspace({
     if (isPublicMode) {
       Promise.all([
         api.public.listBuildings(),
-        api.public.listFacilities({ page_size: 50 }),
+        fetchAllPages((page, page_size) =>
+          api.public.listFacilities({ page, page_size }),
+        ),
       ])
-        .then(([bldList, facRes]) => {
+        .then(([bldList, allFacilities]) => {
           if (cancelled) return;
           setBuildings(bldList);
           setRooms(
-            facRes.items.map((f: PublicFacilityItem) => ({
+            allFacilities.map((f: PublicFacilityItem) => ({
               id: f.id,
               slug: f.slug,
               name: f.name,
@@ -821,7 +824,7 @@ export function CalendarWorkspace({
         };
       }
 
-      if (isPublicMode && isPastEndTime(endIso)) {
+      if (isPublicMode && isPastEndTime(startIso)) {
         return {
           state: 'PAST',
           pendingCount: 0,
@@ -1212,19 +1215,19 @@ export function CalendarWorkspace({
         {/* Navigation bar: Prev / Today / Next, Period title, View switcher, WIB indicator */}
         <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-4 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface)]">
+            <div className="inline-flex items-center rounded-[var(--radius-md)] bg-[var(--slate-100)] p-0.5">
               <button
                 type="button"
                 onClick={handlePrev}
                 aria-label="Periode sebelumnya"
-                className="inline-flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-l-[var(--radius-md)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)] md:h-[40px] md:w-[40px]"
+                className="inline-flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-primary)] hover:bg-[var(--surface)] md:h-[38px] md:w-[38px]"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={handleToday}
-                className="min-h-[44px] cursor-pointer border-x border-[var(--border-subtle)] px-3 text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)] md:min-h-[40px]"
+                className="min-h-[44px] cursor-pointer rounded-[var(--radius-sm)] px-3 text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--surface)] md:min-h-[38px]"
               >
                 Hari Ini
               </button>
@@ -1232,7 +1235,7 @@ export function CalendarWorkspace({
                 type="button"
                 onClick={handleNext}
                 aria-label="Periode berikutnya"
-                className="inline-flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-r-[var(--radius-md)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)] md:h-[40px] md:w-[40px]"
+                className="inline-flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-primary)] hover:bg-[var(--surface)] md:h-[38px] md:w-[38px]"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1257,7 +1260,7 @@ export function CalendarWorkspace({
 
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Explicit WIB timezone badge */}
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--slate-50)] px-3 py-1 text-[12px] font-semibold text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--slate-100)] px-3 py-1 text-[12px] font-semibold text-[var(--text-secondary)]">
               <Globe className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
               <span>WIB (Asia/Jakarta)</span>
             </span>
@@ -1266,7 +1269,7 @@ export function CalendarWorkspace({
             <div
               role="group"
               aria-label="Tampilan kalender"
-              className="inline-flex items-center rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--slate-100)] p-1"
+              className="inline-flex items-center rounded-[var(--radius-md)] bg-[var(--slate-100)] p-1"
             >
               {(
                 [
@@ -1309,39 +1312,39 @@ export function CalendarWorkspace({
           className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--border-subtle)] pt-3 text-[12px] font-medium text-[var(--text-secondary)]"
         >
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-xs)] border border-[var(--border-control)] bg-[var(--surface)] text-[var(--primary)]">
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-xs)] bg-[var(--brand-50)] text-[var(--primary)]">
               <Check className="h-3 w-3" aria-hidden="true" />
             </span>
             <span>Tersedia</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-xs)] border border-[var(--warning-border)]/50 bg-[var(--warning-bg)] text-[var(--warning-fg)]">
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-xs)] bg-[var(--warning-bg)] text-[var(--warning-fg)]">
               <TriangleAlert className="h-3 w-3" aria-hidden="true" />
             </span>
             <span>Ada pengajuan (belum terkunci)</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-xs)] border border-[var(--success-border)]/50 bg-[var(--success-bg)] text-[var(--success-fg)]">
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-xs)] bg-[var(--success-bg)] text-[var(--success-fg)]">
               <CalendarCheck className="h-3 w-3" aria-hidden="true" />
             </span>
             <span>{isPublicMode ? 'Terpesan' : 'Booking Terkonfirmasi'}</span>
           </span>
           {!isPublicMode ? (
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-xs)] border border-[var(--info-border)]/50 bg-[var(--info-bg)] text-[var(--info-fg)]">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-xs)] bg-[var(--info-bg)] text-[var(--info-fg)]">
                 <CalendarPlus className="h-3 w-3" aria-hidden="true" />
               </span>
               <span>Jadwal Eksternal</span>
             </span>
           ) : null}
           <span className="inline-flex items-center gap-1.5">
-            <span className="slot-unavailable-pattern inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-xs)]">
+            <span className="slot-unavailable-pattern inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-xs)] border-0">
               <Ban className="h-3 w-3" aria-hidden="true" />
             </span>
             <span>Tidak tersedia / Blokir</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--slate-100)] text-[var(--text-secondary)]">
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-xs)] bg-[var(--slate-100)] text-[var(--text-secondary)]">
               <Lock className="h-3 w-3" aria-hidden="true" />
             </span>
             <span>Di luar jam buka</span>

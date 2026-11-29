@@ -18,7 +18,12 @@ import {
   RefreshCw,
   Send,
 } from 'lucide-react';
-import { api, isApiError, type PublicAvailabilityEntry } from '@/lib/api';
+import {
+  api,
+  fetchAllPages,
+  isApiError,
+  type PublicAvailabilityEntry,
+} from '@/lib/api';
 import { generateId } from '@/lib/api/client';
 import {
   extractWibDateAndTime,
@@ -114,15 +119,17 @@ export function SubmitBuildingView({
     setCheckingSlot(true);
     setSlotError(null);
     try {
-      const [res, facRes] = await Promise.all([
+      const [res, allFacilities] = await Promise.all([
         api.public.getAvailability({
           room_id: app.room_id,
           date_from: toWibIso(parts.date, '00:00'),
           date_to: toWibIso(parts.date, '23:59'),
         }),
-        api.public.listFacilities({ page: 1, page_size: 50 }),
+        fetchAllPages((page, page_size) =>
+          api.public.listFacilities({ page, page_size }),
+        ),
       ]);
-      const matchedRoom = facRes.items.find((f) => f.id === app.room_id);
+      const matchedRoom = allFacilities.find((f) => f.id === app.room_id);
       setRoomBufferMinutes(matchedRoom?.policy.buffer_minutes ?? 0);
       setSlotEntries(res.entries);
     } catch (err: unknown) {

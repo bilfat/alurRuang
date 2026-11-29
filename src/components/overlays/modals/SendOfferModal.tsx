@@ -169,6 +169,9 @@ export function SendOfferModal({
           summary_note: opt.summaryNote,
         })),
         expires_in_hours: computedExpiryInfo.hours,
+        ...(expiryPreset === 'custom'
+          ? { expires_at: computedExpiryInfo.iso }
+          : {}),
         note_public: notePublic.trim() || undefined,
         optimization_job_id: optimizationJobId,
         expected_input_version: expectedInputVersion,

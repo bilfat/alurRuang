@@ -17,54 +17,61 @@ export default function FacultyApplicationDetailPage() {
   const params = useParams<{ id: string }>();
   const applicationId = typeof params?.id === 'string' ? params.id : '';
   const { openOverlay } = useOverlay();
+  const approvingAtomicRef = React.useRef(false);
 
   const handleApproveFacultyAtomic = React.useCallback(
     async (application: Application, reload: () => Promise<void>) => {
-      let competingPendingCount = 0;
-      const wibDate = extractWibDateAndTime(application.start_iso)?.date;
-      if (wibDate) {
-        try {
-          const calRes = await api.admin.getCalendar({
-            room_id: application.room_id,
-            date_from: `${wibDate}T00:00:00+07:00`,
-            date_to: `${wibDate}T23:59:59+07:00`,
-            include_pending: true,
-          });
-          competingPendingCount = calRes.pending_items
-            .filter(
-              (item) =>
-                item.application_id !== application.id &&
-                intervalsOverlap(
-                  application.start_iso,
-                  application.end_iso,
-                  item.start_iso,
-                  item.end_iso,
-                  0,
-                ),
-            )
-            .reduce((sum, item) => sum + item.pending_count, 0);
-        } catch {
-          competingPendingCount =
-            application.conflict_state === 'POTENTIAL' ? 1 : 0;
+      if (approvingAtomicRef.current) return;
+      approvingAtomicRef.current = true;
+      try {
+        let competingPendingCount = 0;
+        const wibDate = extractWibDateAndTime(application.start_iso)?.date;
+        if (wibDate) {
+          try {
+            const calRes = await api.admin.getCalendar({
+              room_id: application.room_id,
+              date_from: `${wibDate}T00:00:00+07:00`,
+              date_to: `${wibDate}T23:59:59+07:00`,
+              include_pending: true,
+            });
+            competingPendingCount = calRes.pending_items
+              .filter(
+                (item) =>
+                  item.application_id !== application.id &&
+                  intervalsOverlap(
+                    application.start_iso,
+                    application.end_iso,
+                    item.start_iso,
+                    item.end_iso,
+                    0,
+                  ),
+              )
+              .reduce((sum, item) => sum + item.pending_count, 0);
+          } catch {
+            competingPendingCount =
+              application.conflict_state === 'POTENTIAL' ? 1 : 0;
+          }
         }
-      }
 
-      openOverlay('approve-faculty-atomic', {
-        applicationId: application.id,
-        reference: application.reference,
-        eventName: application.event_name,
-        roomName: application.room_name,
-        buildingName: application.building_name,
-        ownerUnitName: application.owner_unit_name,
-        startIso: application.start_iso,
-        endIso: application.end_iso,
-        version: application.version,
-        competingPendingCount,
-        onApproved: () => {
-          void reload();
-        },
-        onStaleConflict: reload,
-      });
+        openOverlay('approve-faculty-atomic', {
+          applicationId: application.id,
+          reference: application.reference,
+          eventName: application.event_name,
+          roomName: application.room_name,
+          buildingName: application.building_name,
+          ownerUnitName: application.owner_unit_name,
+          startIso: application.start_iso,
+          endIso: application.end_iso,
+          version: application.version,
+          competingPendingCount,
+          onApproved: () => {
+            void reload();
+          },
+          onStaleConflict: reload,
+        });
+      } finally {
+        approvingAtomicRef.current = false;
+      }
     },
     [openOverlay],
   );

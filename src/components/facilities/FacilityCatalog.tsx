@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import {
   api,
+  fetchAllPages,
   isApiError,
   type PublicAvailabilityEntry,
   type PublicFacilityItem,
@@ -262,8 +263,8 @@ export function FacilityCatalog({
       ? Number(filters.minCapacity)
       : undefined;
 
-    api.public
-      .listFacilities({
+    fetchAllPages((page, page_size) =>
+      api.public.listFacilities({
         search: filters.search.trim() || undefined,
         facility_type: filters.type || undefined,
         building_id: filters.buildingId || undefined,
@@ -272,12 +273,13 @@ export function FacilityCatalog({
             ? parsedCap
             : undefined,
         amenities: filters.amenities.length > 0 ? filters.amenities : undefined,
-        page: 1,
-        page_size: 50,
-      })
-      .then((res) => {
+        page,
+        page_size,
+      }),
+    )
+      .then((items) => {
         if (cancelled) return;
-        setFacilities(res.items);
+        setFacilities(items);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -963,6 +965,7 @@ export function FacilityCatalog({
               <FacilityCard
                 key={facility.id}
                 facility={facility}
+                headingAs="h2"
                 slotStatus={getRoomSlotStatus(facility)}
               />
             ))}

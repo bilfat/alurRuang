@@ -9,6 +9,7 @@ import type {
   Building,
   CalendarEntry,
   ConflictGroup,
+  CreateOfferPayload,
   DetailResponse,
   OfferOption,
   OptimizationJob,
@@ -1386,8 +1387,37 @@ export const adminApi = {
       }
 
       const now = new Date().toISOString();
+      let nextCode: string | undefined;
+      if (payload.code !== undefined) {
+        const codeUpper = payload.code.trim().toUpperCase();
+        if (!codeUpper) {
+          throw new ApiClientError({
+            status: 422,
+            code: 'VALIDATION_ERROR',
+            message: 'Kode gedung tidak boleh kosong.',
+            field_errors: { code: 'Kode gedung wajib diisi.' },
+          });
+        }
+        if (
+          db.buildings.some(
+            (b) =>
+              b.id !== bld.id &&
+              b.owner_unit_id === bld.owner_unit_id &&
+              b.code.toUpperCase() === codeUpper,
+          )
+        ) {
+          throw new ApiClientError({
+            status: 409,
+            code: 'DUPLICATE_BUILDING_CODE',
+            message: 'Kode gedung sudah digunakan dalam unit ini.',
+            field_errors: { code: 'Kode gedung sudah terdaftar.' },
+          });
+        }
+        nextCode = codeUpper;
+      }
+
       if (payload.name !== undefined) bld.name = payload.name.trim();
-      if (payload.code !== undefined) bld.code = payload.code.trim().toUpperCase();
+      if (nextCode !== undefined) bld.code = nextCode;
       if (payload.location !== undefined) bld.location = payload.location.trim();
       if (payload.description !== undefined) {
         bld.description = payload.description.trim();
@@ -1667,7 +1697,44 @@ export const adminApi = {
         }
       }
 
+      let nextCode: string | undefined;
+      if (payload.code !== undefined) {
+        const codeUpper = payload.code.trim().toUpperCase();
+        if (!codeUpper) {
+          throw new ApiClientError({
+            status: 422,
+            code: 'VALIDATION_ERROR',
+            message: 'Kode ruangan tidak boleh kosong.',
+            field_errors: { code: 'Kode ruangan wajib diisi.' },
+          });
+        }
+        if (
+          db.rooms.some(
+            (r) =>
+              r.id !== room.id &&
+              r.building_id === room.building_id &&
+              r.code.toUpperCase() === codeUpper,
+          )
+        ) {
+          throw new ApiClientError({
+            status: 409,
+            code: 'DUPLICATE_ROOM_CODE',
+            message: 'Kode ruangan sudah digunakan pada gedung ini.',
+            field_errors: { code: 'Kode ruangan sudah terdaftar.' },
+          });
+        }
+        nextCode = codeUpper;
+      }
+
       if (payload.capacity !== undefined) {
+        if (!Number.isInteger(payload.capacity) || payload.capacity < 1) {
+          throw new ApiClientError({
+            status: 422,
+            code: 'VALIDATION_ERROR',
+            message: 'Kapasitas ruangan minimal 1 orang.',
+            field_errors: { capacity: 'Kapasitas minimal 1 orang.' },
+          });
+        }
         const futureConfirmedMax = db.applications
           .filter(
             (a) =>
@@ -1686,7 +1753,7 @@ export const adminApi = {
         room.capacity = payload.capacity;
       }
 
-      if (payload.code !== undefined) room.code = payload.code.trim().toUpperCase();
+      if (nextCode !== undefined) room.code = nextCode;
       if (payload.name !== undefined) room.name = payload.name.trim();
       if (payload.amenities !== undefined) room.amenities = payload.amenities;
       if (payload.floor !== undefined) room.floor = payload.floor;
@@ -2008,10 +2075,32 @@ export const adminApi = {
     const group = db.conflictGroups.find(
       (g) => g.id === job.conflict_group_id,
     );
-    if (group) {
+    const derivedBuildingId =
+      group?.building_id ??
+      job.building_id ??
+      db.rooms.find(
+        (r) =>
+          r.id === job.result_assignments[0]?.original_room_id ||
+          r.id === job.result_assignments[0]?.proposed_room_id,
+      )?.building_id ??
+      db.applications.find(
+        (a) =>
+          a.id === job.result_assignments[0]?.application_id ||
+          a.id === job.unallocated[0]?.application_id,
+      )?.building_id;
+    const scopeUnitId = group?.owner_unit_id ?? job.scope_unit_id;
+    const scopeBuilding = derivedBuildingId
+      ? db.buildings.find((b) => b.id === derivedBuildingId)
+      : undefined;
+    const scopeUnit = db.units.find((u) => u.id === scopeUnitId);
+    const scopeFacilityType = group?.facility_type ?? scopeBuilding?.facility_type;
+
+    if (account.role === 'LOGAS') {
       if (
-        account.role === 'LOGAS' &&
-        !account.assignment.building_ids.includes(group.building_id)
+        (scopeFacilityType && scopeFacilityType !== 'PUBLIC') ||
+        (scopeUnit && scopeUnit.type !== 'LOGAS') ||
+        !derivedBuildingId ||
+        !account.assignment.building_ids.includes(derivedBuildingId)
       ) {
         throw new ApiClientError({
           status: 403,
@@ -2019,9 +2108,12 @@ export const adminApi = {
           message: 'Proses optimasi berada di luar cakupan Anda.',
         });
       }
+    }
+    if (account.role === 'FACULTY') {
       if (
-        account.role === 'FACULTY' &&
-        !account.assignment.unit_ids.includes(group.owner_unit_id)
+        (scopeFacilityType && scopeFacilityType !== 'FACULTY') ||
+        (scopeUnit && scopeUnit.type !== 'FACULTY') ||
+        !account.assignment.unit_ids.includes(scopeUnitId)
       ) {
         throw new ApiClientError({
           status: 403,
@@ -2073,19 +2165,9 @@ export const adminApi = {
     );
   },
 
-  async createOffer(payload: {
-    application_id: string;
-    options: Array<{
-      room_id: string;
-      start_iso: string;
-      end_iso: string;
-      summary_note?: string;
-    }>;
-    expires_in_hours?: number;
-    note_public?: string;
-    optimization_job_id?: string;
-    expected_input_version?: number;
-  }): Promise<DetailResponse<AlternativeOffer>> {
+  async createOffer(
+    payload: CreateOfferPayload,
+  ): Promise<DetailResponse<AlternativeOffer>> {
     await simulateLatency();
 
     if (!payload.options || payload.options.length === 0) {
@@ -2094,6 +2176,20 @@ export const adminApi = {
         code: 'VALIDATION_ERROR',
         message: 'Pilih minimal satu opsi alternatif sebelum mengirim penawaran.',
       });
+    }
+
+    if (payload.expires_at !== undefined) {
+      const parsedExpiryMs = Date.parse(payload.expires_at);
+      if (!Number.isFinite(parsedExpiryMs) || parsedExpiryMs <= Date.now()) {
+        throw new ApiClientError({
+          status: 422,
+          code: 'VALIDATION_ERROR',
+          message: 'Batas waktu kedaluwarsa penawaran harus berada di masa mendatang.',
+          field_errors: {
+            expires_at: 'Tentukan waktu kedaluwarsa WIB di masa mendatang.',
+          },
+        });
+      }
     }
 
     // Pre-check optimizer input_version staleness outside transactional mutateDb
@@ -2248,6 +2344,10 @@ export const adminApi = {
         1,
         payload.expires_in_hours ?? db.globalConfig.default_offer_expiry_hours,
       );
+      const expiresAt =
+        payload.expires_at !== undefined
+          ? payload.expires_at
+          : new Date(Date.now() + expiryHours * 60 * 60 * 1000).toISOString();
       const offer: AlternativeOffer = {
         id: generateId('off'),
         application_id: app.id,
@@ -2257,9 +2357,7 @@ export const adminApi = {
         status: 'OPEN',
         options: offerOptions,
         note_public: payload.note_public?.trim() || undefined,
-        expires_at: new Date(
-          Date.now() + expiryHours * 60 * 60 * 1000,
-        ).toISOString(),
+        expires_at: expiresAt,
         version: 1,
         created_at: now,
         updated_at: now,

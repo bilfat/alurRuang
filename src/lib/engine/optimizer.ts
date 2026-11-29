@@ -591,6 +591,7 @@ export function startOptimizationJob(
   const job: OptimizationJob = {
     id: jobId,
     conflict_group_id: group.id,
+    building_id: group.building_id,
     scope_unit_id: group.owner_unit_id,
     status: 'QUEUED',
     solver_status: 'UNKNOWN',

@@ -17,60 +17,67 @@ export default function LogasApplicationDetailPage() {
   const params = useParams<{ id: string }>();
   const applicationId = typeof params?.id === 'string' ? params.id : '';
   const { openOverlay } = useOverlay();
+  const confirmingBookingRef = React.useRef(false);
 
   const handleConfirmBooking = React.useCallback(
     async (application: Application, reload: () => Promise<void>) => {
-      // Count competing pending requests on the same room & day for non-blocking warning
-      let competingPendingCount = 0;
-      const wibDate = extractWibDateAndTime(application.start_iso)?.date;
-      if (wibDate) {
-        try {
-          const calRes = await api.admin.getCalendar({
-            room_id: application.room_id,
-            date_from: `${wibDate}T00:00:00+07:00`,
-            date_to: `${wibDate}T23:59:59+07:00`,
-            include_pending: true,
-          });
-          competingPendingCount = calRes.pending_items
-            .filter(
-              (item) =>
-                item.application_id !== application.id &&
-                intervalsOverlap(
-                  application.start_iso,
-                  application.end_iso,
-                  item.start_iso,
-                  item.end_iso,
-                  0,
-                ),
-            )
-            .reduce((sum, item) => sum + item.pending_count, 0);
-        } catch {
-          competingPendingCount =
-            application.conflict_state === 'POTENTIAL' ? 1 : 0;
+      if (confirmingBookingRef.current) return;
+      confirmingBookingRef.current = true;
+      try {
+        // Count competing pending requests on the same room & day for non-blocking warning
+        let competingPendingCount = 0;
+        const wibDate = extractWibDateAndTime(application.start_iso)?.date;
+        if (wibDate) {
+          try {
+            const calRes = await api.admin.getCalendar({
+              room_id: application.room_id,
+              date_from: `${wibDate}T00:00:00+07:00`,
+              date_to: `${wibDate}T23:59:59+07:00`,
+              include_pending: true,
+            });
+            competingPendingCount = calRes.pending_items
+              .filter(
+                (item) =>
+                  item.application_id !== application.id &&
+                  intervalsOverlap(
+                    application.start_iso,
+                    application.end_iso,
+                    item.start_iso,
+                    item.end_iso,
+                    0,
+                  ),
+              )
+              .reduce((sum, item) => sum + item.pending_count, 0);
+          } catch {
+            competingPendingCount =
+              application.conflict_state === 'POTENTIAL' ? 1 : 0;
+          }
         }
+
+        const accDecision = (application.decisions ?? []).find(
+          (d) => d.stage === 'LETTER' && d.result === 'APPROVED',
+        );
+
+        openOverlay('confirm-booking', {
+          applicationId: application.id,
+          reference: application.reference,
+          eventName: application.event_name,
+          roomName: application.room_name,
+          buildingName: application.building_name,
+          startIso: application.start_iso,
+          endIso: application.end_iso,
+          version: application.version,
+          letterApprovedAt: accDecision?.timestamp ?? null,
+          letterApprovedBy: accDecision?.actor_label ?? null,
+          competingPendingCount,
+          onConfirmed: () => {
+            void reload();
+          },
+          onStaleConflict: reload,
+        });
+      } finally {
+        confirmingBookingRef.current = false;
       }
-
-      const accDecision = (application.decisions ?? []).find(
-        (d) => d.stage === 'LETTER' && d.result === 'APPROVED',
-      );
-
-      openOverlay('confirm-booking', {
-        applicationId: application.id,
-        reference: application.reference,
-        eventName: application.event_name,
-        roomName: application.room_name,
-        buildingName: application.building_name,
-        startIso: application.start_iso,
-        endIso: application.end_iso,
-        version: application.version,
-        letterApprovedAt: accDecision?.timestamp ?? null,
-        letterApprovedBy: accDecision?.actor_label ?? null,
-        competingPendingCount,
-        onConfirmed: () => {
-          void reload();
-        },
-        onStaleConflict: reload,
-      });
     },
     [openOverlay],
   );

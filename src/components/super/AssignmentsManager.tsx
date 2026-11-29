@@ -16,7 +16,7 @@ import {
   SlidersHorizontal,
   UserCheck,
 } from 'lucide-react';
-import { api, isApiError } from '@/lib/api';
+import { api, fetchAllPages, isApiError } from '@/lib/api';
 import { subscribeDb } from '@/lib/engine/db';
 import { useOverlay } from '@/components/overlays/OverlayContext';
 import { MobileFilterDrawer } from '@/components/shell/MobileFilterDrawer';
@@ -162,13 +162,15 @@ export function AssignmentsManager() {
   const loadData = React.useCallback(async () => {
     setError(null);
     try {
-      const [accRes, unitRes, dirRes, orphanRes] = await Promise.all([
-        api.super.listAccounts({ page: 1, page_size: 50 }),
+      const [allAccounts, unitRes, dirRes, orphanRes] = await Promise.all([
+        fetchAllPages((page, page_size) =>
+          api.super.listAccounts({ page, page_size }),
+        ),
         api.super.listUnits(),
         api.super.listGlobalDirectory(),
         api.super.listOrphanBuildings(),
       ]);
-      setAccounts(accRes.items);
+      setAccounts(allAccounts);
       setUnits(unitRes.items);
       setBuildings(dirRes.buildings);
       setOrphanBuildings(orphanRes);

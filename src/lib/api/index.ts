@@ -19,6 +19,8 @@ export const api = {
 };
 
 export { ApiClientError, isApiError, type ApiErrorStatus };
+export { fetchAllPages } from './pagination';
+export type { CreateOfferPayload } from '@/types/domain';
 export type {
   CreateApplicationPayload,
   CreateApplicationResponse,

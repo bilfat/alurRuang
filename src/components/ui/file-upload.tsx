@@ -70,6 +70,7 @@ export function FileUpload({
 }: FileUploadProps) {
   const autoId = React.useId();
   const id = providedId ?? autoId;
+  const errorId = `${id}-error`;
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = React.useState(false);
 
@@ -152,6 +153,7 @@ export function FileUpload({
           multiple={multiple}
           disabled={disabled}
           aria-invalid={Boolean(error) || undefined}
+          aria-describedby={error ? errorId : undefined}
           onChange={(e) => handleFileList(e.target.files)}
           className="sr-only"
         />
@@ -254,6 +256,7 @@ export function FileUpload({
 
       {error ? (
         <p
+          id={errorId}
           role="alert"
           className="flex items-start gap-1.5 text-[13px] leading-[20px] text-[var(--danger-fg)]"
         >

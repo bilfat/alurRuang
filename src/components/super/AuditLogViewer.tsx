@@ -8,7 +8,7 @@
 
 import * as React from 'react';
 import { Eye, RotateCcw, SlidersHorizontal } from 'lucide-react';
-import { api, isApiError } from '@/lib/api';
+import { api, fetchAllPages, isApiError } from '@/lib/api';
 import { subscribeDb } from '@/lib/engine/db';
 import {
   extractWibDateAndTime,
@@ -106,11 +106,13 @@ export function AuditLogViewer() {
   const loadLogs = React.useCallback(async () => {
     setError(null);
     try {
-      const [auditRes, unitRes] = await Promise.all([
-        api.super.listAuditLogs({ page: 1, page_size: 50 }),
+      const [allLogs, unitRes] = await Promise.all([
+        fetchAllPages((page, page_size) =>
+          api.super.listAuditLogs({ page, page_size }),
+        ),
         api.super.listUnits(),
       ]);
-      setLogs(auditRes.items);
+      setLogs(allLogs);
       setUnits(unitRes.items);
     } catch (err: unknown) {
       setError(
@@ -552,9 +554,9 @@ export function AuditLogViewer() {
                     <tr
                       key={entry.id}
                       onClick={() => void openAuditDetail(entry)}
-                      className="cursor-pointer transition-colors hover:bg-[var(--slate-50)]"
+                      className="group cursor-pointer transition-colors hover:bg-[var(--slate-50)]"
                     >
-                      <td className="tabular sticky left-0 bg-[var(--surface)] px-3.5 py-3 text-[13px] whitespace-nowrap text-[var(--text-secondary)]">
+                      <td className="tabular sticky left-0 bg-[var(--surface)] px-3.5 py-3 text-[13px] whitespace-nowrap text-[var(--text-secondary)] transition-colors group-hover:bg-[var(--slate-50)]">
                         {formatWibDateTime(entry.timestamp)}
                       </td>
                       <td className="px-3.5 py-3">

@@ -788,4 +788,45 @@ describe('AlurRuang Engine — Core Workflows, Auth, Concurrency & Privacy', () 
     ]);
     expect(Array.from(lifecycleSet).sort()).toEqual(['ACTIVE', 'CLOSED']);
   });
+
+  it('accepts JPG and PNG uploads for foto_gedung and foto_ruangan facility photo kinds', async () => {
+    const jpgFile = new File([new Uint8Array([0xff, 0xd8, 0xff])], 'gedung.jpg', {
+      type: 'image/jpeg',
+    });
+    const pngFile = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'ruangan.png', {
+      type: 'image/png',
+    });
+    const pdfFile = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], 'bukan-foto.pdf', {
+      type: 'application/pdf',
+    });
+
+    const buildingUpload = await api.public.uploadTemporaryFile(jpgFile, {
+      kind: 'foto_gedung',
+      label: 'Foto Gedung',
+      filename: jpgFile.name,
+      mime_type: jpgFile.type,
+    });
+    expect(buildingUpload.kind).toBe('foto_gedung');
+    expect(buildingUpload.mime_type).toBe('image/jpeg');
+
+    const roomUpload = await api.public.uploadTemporaryFile(pngFile, {
+      kind: 'foto_ruangan',
+      label: 'Foto Ruangan',
+      filename: pngFile.name,
+      mime_type: pngFile.type,
+    });
+    expect(roomUpload.kind).toBe('foto_ruangan');
+    expect(roomUpload.mime_type).toBe('image/png');
+
+    await expectApiError(
+      api.public.uploadTemporaryFile(pdfFile, {
+        kind: 'foto_gedung',
+        label: 'Foto Gedung',
+        filename: pdfFile.name,
+        mime_type: pdfFile.type,
+      }),
+      422,
+      'INVALID_FILE_TYPE',
+    );
+  });
 });

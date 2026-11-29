@@ -394,6 +394,7 @@ export interface UnallocatedRequest {
 export interface OptimizationJob {
   id: string;
   conflict_group_id: string;
+  building_id?: string;
   scope_unit_id: string;
   status: JobStatus;
   solver_status: SolverStatus;
@@ -442,6 +443,21 @@ export interface AlternativeOffer {
   version: number;
   created_at: string;
   updated_at: string;
+}
+
+export interface CreateOfferPayload {
+  application_id: string;
+  options: Array<{
+    room_id: string;
+    start_iso: string;
+    end_iso: string;
+    summary_note?: string;
+  }>;
+  expires_in_hours?: number;
+  expires_at?: string;
+  note_public?: string;
+  optimization_job_id?: string;
+  expected_input_version?: number;
 }
 
 export interface AdminAssignment {

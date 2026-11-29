@@ -33,14 +33,17 @@ export interface FacilityCardSlotStatus {
 export interface FacilityCardProps {
   facility: PublicFacilityItem;
   slotStatus?: FacilityCardSlotStatus;
+  headingAs?: 'h2' | 'h3';
   className?: string;
 }
 
 export function FacilityCard({
   facility,
   slotStatus,
+  headingAs = 'h2',
   className = '',
 }: FacilityCardProps) {
+  const HeadingTag = headingAs;
   const router = useRouter();
   const { openOverlay } = useOverlay();
 
@@ -201,14 +204,14 @@ export function FacilityCard({
       {/* Card content */}
       <div className="flex flex-1 flex-col gap-3 p-4 md:p-5">
         <div className="space-y-1">
-          <h3 className="heading-4 text-[var(--text-primary)]">
+          <HeadingTag className="heading-4 text-[var(--text-primary)]">
             <Link
               href={`/fasilitas/${facility.slug}`}
               className="text-[var(--text-primary)] no-underline hover:text-[var(--primary)] hover:underline"
             >
               {facility.name}
             </Link>
-          </h3>
+          </HeadingTag>
           <p className="flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)]">
             <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{facility.building.name}</span>
