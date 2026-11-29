@@ -3,7 +3,7 @@
 // Client bootstrap mounted inside root Server Component layout:
 // provides ToastProvider, OverlayProvider, OverlayHost, registers core & domain modals,
 // and installs DevTools QA hooks once on mount.
-// PRD Ref: M01–M10, M13–M17, M20–M25, M27–M28, M30–M31, M38; Design Ref: §4.3, §13
+// PRD Ref: M01–M10, M13–M18, M20–M25, M27–M28, M30–M33, M38; Design Ref: §4.3, §13
 
 import * as React from 'react';
 import { registerQaHooks } from '@/lib/engine/test-hooks';
@@ -30,6 +30,7 @@ import { ExternalScheduleModal } from './modals/ExternalScheduleModal';
 import { FileReplaceModal } from './modals/FileReplaceModal';
 import { GuestVerifyModal } from './modals/GuestVerifyModal';
 import { LogoutModal } from './modals/LogoutModal';
+import { ManualAlternativeModal } from './modals/ManualAlternativeModal';
 import { MasterFormDrawer } from './modals/MasterFormDrawer';
 import { PolicyDiffModal } from './modals/PolicyDiffModal';
 import { PublicSlotModal } from './modals/PublicSlotModal';
@@ -39,7 +40,9 @@ import { ReissueGuestAccessModal } from './modals/ReissueGuestAccessModal';
 import { RejectApplicationModal } from './modals/RejectApplicationModal';
 import { RequestRevisionModal } from './modals/RequestRevisionModal';
 import { RevisionSubmitModal } from './modals/RevisionSubmitModal';
+import { RunOptimizerModal } from './modals/RunOptimizerModal';
 import { ScheduleBlockModal } from './modals/ScheduleBlockModal';
+import { SendOfferModal } from './modals/SendOfferModal';
 import { StaleConflictModal } from './modals/StaleConflictModal';
 import { SubmitConfirmModal } from './modals/SubmitConfirmModal';
 import { FacilityQuickViewModal } from '@/components/facilities/FacilityDetailView';
@@ -174,6 +177,18 @@ export function registerCoreOverlays(): void {
   registerOverlayRenderer('master-form-drawer', MasterFormDrawer, {
     size: 'drawer',
     presentation: 'drawer-right',
+  });
+  registerOverlayRenderer('send-offer', SendOfferModal, {
+    size: 'lg',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('run-optimizer', RunOptimizerModal, {
+    size: 'lg',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('manual-alternative', ManualAlternativeModal, {
+    size: 'md',
+    mobileSheet: true,
   });
 }
 

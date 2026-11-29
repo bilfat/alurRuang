@@ -7,11 +7,14 @@
 import type * as React from 'react';
 import type { KeyValueItem } from '@/components/ui/cards';
 import type {
+  AlternativeOffer,
   Application,
+  ApprovalImpactKind,
   ApprovalRoute,
   CalendarEntry,
   DocumentImpactKind,
   FacilityType,
+  OptimizationJob,
   StatusTone,
 } from '@/types/domain';
 import type { AdminPendingCalendarItem } from '@/components/calendar/CalendarWorkspace';
@@ -479,6 +482,104 @@ export interface MasterFormDrawerProps {
   onSaved?: () => void;
 }
 
+export interface SendOfferDraftOption {
+  id: string;
+  roomId: string;
+  roomName: string;
+  buildingName: string;
+  facilityType: FacilityType;
+  startIso: string;
+  endIso: string;
+  approvalImpact: ApprovalImpactKind;
+  approvalImpactSummary?: string;
+  documentImpacts?: Array<{
+    filename: string;
+    label: string;
+    impact: DocumentImpactKind;
+    note?: string;
+  }>;
+  constraintNotes?: string[];
+  summaryNote?: string;
+}
+
+export interface SendOfferModalProps {
+  applicationId: string;
+  applicationRef: string;
+  eventName: string;
+  participantCount: number;
+  beforeSummary: {
+    roomName: string;
+    buildingName: string;
+    startIso: string;
+    endIso: string;
+  };
+  draftOptions: SendOfferDraftOption[];
+  hasExistingOpenOffer?: boolean;
+  existingOpenOfferSummary?: string;
+  optimizationJobId?: string;
+  expectedInputVersion?: number;
+  defaultNotePublic?: string;
+  defaultExpiryHours?: number;
+  onOfferSent?: (offer: AlternativeOffer) => Promise<void> | void;
+  onStaleConflict?: () => Promise<void> | void;
+}
+
+export interface RunOptimizerModalProps {
+  conflictGroupId: string;
+  roomName: string;
+  buildingName: string;
+  windowStartIso: string;
+  windowEndIso: string;
+  scopeLabel: string;
+  selectedRequests: Array<{
+    id: string;
+    reference: string;
+    eventName: string;
+    participantCount: number;
+  }>;
+  preSubmitAggregateCount?: number;
+  fixedOccupancyCount: number;
+  candidateRooms: Array<{
+    id: string;
+    code: string;
+    name: string;
+    buildingName: string;
+    capacity: number;
+  }>;
+  defaultCandidateRoomIds?: string[];
+  onJobCreated: (job: OptimizationJob) => void;
+}
+
+export interface ManualAlternativeModalProps {
+  conflictGroupId: string;
+  inputVersion: number;
+  actionableRequests: Array<{
+    id: string;
+    reference: string;
+    eventName: string;
+    roomId: string;
+    roomName: string;
+    buildingName: string;
+    startIso: string;
+    endIso: string;
+    participantCount: number;
+    hasOpenOffer?: boolean;
+    openOfferSummary?: string;
+  }>;
+  initialRequestId?: string;
+  scopedRooms: Array<{
+    id: string;
+    code: string;
+    name: string;
+    buildingName: string;
+    capacity: number;
+    facilityType: FacilityType;
+  }>;
+  defaultExpiryHours?: number;
+  onOfferSent?: (offer: AlternativeOffer) => Promise<void> | void;
+  onStaleConflict?: () => Promise<void> | void;
+}
+
 export interface CoreOverlayPropsMap {
   'document-viewer': DocumentViewerModalProps;
   'conflict-warning': ConflictWarningModalProps;
@@ -512,6 +613,9 @@ export interface CoreOverlayPropsMap {
   'cancellation-decision': CancellationDecisionModalProps;
   'external-schedule': ExternalScheduleModalProps;
   'master-form-drawer': MasterFormDrawerProps;
+  'send-offer': SendOfferModalProps;
+  'run-optimizer': RunOptimizerModalProps;
+  'manual-alternative': ManualAlternativeModalProps;
 }
 
 export type CoreOverlayType = keyof CoreOverlayPropsMap;
