@@ -286,6 +286,23 @@ describe('L10 / L11 5-event GSG conflict, pre-stage-2 anonymity & deterministic 
     });
 
     const m18ReplaceDialog = screen.getByRole('dialog');
+
+    // Regression: switching expiry preset to 'custom' always renders a valid snapped 30-min slot across 24h (00:00–23:30)
+    fireEvent.change(
+      within(m18ReplaceDialog).getByLabelText(/Masa berlaku penawaran \(WIB\)/i),
+      { target: { value: 'custom' } },
+    );
+    const customTimeSelect = within(m18ReplaceDialog).getByLabelText(
+      /Jam \(WIB\)/i,
+    ) as HTMLSelectElement;
+    expect(customTimeSelect.value).toMatch(/^\d{2}:(00|30)$/);
+    const optionValues = Array.from(customTimeSelect.options).map(
+      (opt) => opt.value,
+    );
+    expect(optionValues).toContain(customTimeSelect.value);
+    expect(optionValues).toContain('00:00');
+    expect(optionValues).toContain('23:30');
+
     // Attempting submit without checking confirmation shows inline error
     fireEvent.click(
       within(m18ReplaceDialog).getByRole('button', {

@@ -1187,7 +1187,7 @@ export function OptimizerWorkspace({
                           <div className="flex flex-wrap items-center gap-3 pt-1">
                             <Link
                               href={`${applicationBasePath}/${req.id}`}
-                              className="text-[13px] font-medium text-[var(--link)] hover:underline"
+                              className="inline-flex min-h-[44px] items-center text-[13px] font-medium text-[var(--link)] hover:underline md:min-h-[36px]"
                             >
                               Lihat detail pengajuan
                             </Link>
@@ -1196,7 +1196,7 @@ export function OptimizerWorkspace({
                               onClick={() =>
                                 handleOpenManualAlternative(req.id)
                               }
-                              className="cursor-pointer text-[13px] font-medium text-[var(--offer-fg)] hover:underline"
+                              className="inline-flex min-h-[44px] cursor-pointer items-center text-[13px] font-medium text-[var(--offer-fg)] hover:underline md:min-h-[36px]"
                             >
                               Buat alternatif manual
                             </button>

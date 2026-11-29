@@ -41,6 +41,13 @@ import {
   OFFER_EXPIRY_PRESETS,
 } from '@/components/conflicts/conflict-helpers';
 
+const FULL_DAY_TIME_SLOTS: string[] = Array.from({ length: 48 }, (_, i) => {
+  const totalMinutes = i * 30;
+  const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
+  const mm = String(totalMinutes % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+});
+
 export function SendOfferModal({
   applicationId,
   applicationRef,
@@ -73,10 +80,13 @@ export function SendOfferModal({
   });
 
   const defaultCustomExpiry = React.useMemo(() => {
-    const iso = new Date(
-      Date.now() + Math.max(1, defaultExpiryHours) * 60 * 60 * 1000,
+    const targetMs =
+      Date.now() + Math.max(1, defaultExpiryHours) * 60 * 60 * 1000;
+    const stepMs = 30 * 60 * 1000;
+    const snappedIso = new Date(
+      Math.ceil(targetMs / stepMs) * stepMs,
     ).toISOString();
-    return extractWibDateAndTime(iso) ?? { date: '', time: '12:00' };
+    return extractWibDateAndTime(snappedIso) ?? { date: '', time: '12:00' };
   }, [defaultExpiryHours]);
 
   const [customDate, setCustomDate] = React.useState(defaultCustomExpiry.date);
@@ -393,6 +403,7 @@ export function SendOfferModal({
               required
               dateValue={customDate}
               startTimeValue={customTime}
+              timeOptions={FULL_DAY_TIME_SLOTS}
               onDateChange={(val) => {
                 setCustomDate(val);
                 if (expiryError) setExpiryError(null);
