@@ -31,11 +31,9 @@ export interface PageEnterProps {
  */
 export function PageEnter({
   children,
-  variant = 'public',
   className,
 }: PageEnterProps) {
   const reduce = useReducedMotion();
-  const isAdmin = variant === 'admin';
 
   if (reduce) {
     return <div className={className}>{children}</div>;
@@ -44,10 +42,10 @@ export function PageEnter({
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, y: isAdmin ? 0 : 8 }}
+      initial={false}
       animate={{ opacity: 1, y: 0 }}
       transition={{
-        duration: isAdmin ? 0.16 : 0.22,
+        duration: 0.18,
         ease: MOTION_EASE_ENTER,
       }}
     >
