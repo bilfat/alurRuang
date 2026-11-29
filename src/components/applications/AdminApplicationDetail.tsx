@@ -1031,7 +1031,7 @@ export function AdminApplicationDetail({
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         href={calendarContextHref}
-                        className="btn btn-secondary min-h-[40px] px-3 py-1.5 text-[13px] no-underline"
+                        className="btn btn-secondary min-h-[44px] px-3 py-1.5 text-[13px] no-underline md:min-h-[40px]"
                       >
                         <CalendarDays className="h-4 w-4" aria-hidden="true" />
                         <span>Buka Kalender</span>
@@ -1051,7 +1051,7 @@ export function AdminApplicationDetail({
                         ) : conflictPath ? (
                           <Link
                             href={`${conflictPath}?room=${encodeURIComponent(app.room_id)}`}
-                            className="btn btn-primary min-h-[40px] px-3 py-1.5 text-[13px] no-underline"
+                            className="btn btn-primary min-h-[44px] px-3 py-1.5 text-[13px] no-underline md:min-h-[40px]"
                           >
                             <TriangleAlert
                               className="h-4 w-4"
@@ -1164,7 +1164,7 @@ export function AdminApplicationDetail({
                                   item.application_id ? (
                                     <Link
                                       href={`${listPath}/${item.application_id}`}
-                                      className="inline-flex min-h-[36px] items-center gap-1 text-[13px] font-semibold text-[var(--primary)] no-underline hover:underline"
+                                      className="inline-flex min-h-[44px] items-center gap-1 px-1 text-[13px] font-semibold text-[var(--primary)] no-underline hover:underline md:min-h-[36px]"
                                     >
                                       <span>Lihat</span>
                                       <ExternalLink
@@ -1375,7 +1375,10 @@ export function AdminApplicationDetail({
 
       {/* Mobile sticky action bar (<1024px) */}
       {hasPrimaryDecision ? (
-        <div className="fixed inset-x-0 bottom-0 z-[var(--z-sticky)] border-t border-[var(--border-subtle)] bg-[var(--surface)]/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[var(--shadow-2)] backdrop-blur-sm lg:hidden">
+        <div
+          data-testid="mobile-sticky-action-bar"
+          className="fixed inset-x-0 bottom-0 z-[var(--z-sticky)] border-t border-[var(--border-subtle)] bg-[var(--surface)]/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[var(--shadow-2)] backdrop-blur-sm lg:hidden"
+        >
           <div className="mx-auto flex max-w-[640px] flex-wrap items-center gap-2">
             {canApproveLetter ? (
               <Button
@@ -1417,12 +1420,32 @@ export function AdminApplicationDetail({
                 Minta Revisi
               </Button>
             ) : null}
+            {canDecideCancellation && onDecideCancellation ? (
+              <Button
+                variant="primary"
+                className="flex-1"
+                leadingIcon={<Ban className="h-4 w-4" />}
+                onClick={() => onDecideCancellation(app, loadApplication)}
+              >
+                Putuskan Pembatalan
+              </Button>
+            ) : null}
             {canReject ? (
               <Button
                 variant="danger"
                 onClick={openRejectModal}
               >
                 Tolak
+              </Button>
+            ) : null}
+            {canCancelOperational && onCancelOperational ? (
+              <Button
+                variant="danger"
+                className="flex-1"
+                leadingIcon={<Ban className="h-4 w-4" />}
+                onClick={() => onCancelOperational(app, loadApplication)}
+              >
+                Batalkan Booking Operasional
               </Button>
             ) : null}
           </div>

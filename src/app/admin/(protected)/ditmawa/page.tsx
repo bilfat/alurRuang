@@ -331,7 +331,7 @@ export default function DitmawaOverviewPage() {
             action={
               <Link
                 href="/admin/ditmawa/pengajuan?tab=pending_review"
-                className="inline-flex min-h-[40px] items-center gap-1.5 text-[13px] font-semibold text-[var(--primary)] no-underline hover:underline"
+                className="inline-flex min-h-[44px] items-center gap-1.5 text-[13px] font-semibold text-[var(--primary)] no-underline hover:underline md:min-h-[40px]"
               >
                 <span>Lihat Semua</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -385,7 +385,7 @@ export default function DitmawaOverviewPage() {
             action={
               <Link
                 href="/admin/ditmawa/riwayat"
-                className="inline-flex min-h-[40px] items-center gap-1.5 text-[13px] font-semibold text-[var(--primary)] no-underline hover:underline"
+                className="inline-flex min-h-[44px] items-center gap-1.5 text-[13px] font-semibold text-[var(--primary)] no-underline hover:underline md:min-h-[40px]"
               >
                 <History className="h-4 w-4" aria-hidden="true" />
                 <span>Lihat Riwayat</span>
@@ -448,7 +448,7 @@ export default function DitmawaOverviewPage() {
                       ) : (
                         <Link
                           href={`/admin/ditmawa/pengajuan/${item.application_id}`}
-                          className="btn btn-ghost min-h-[40px] px-3 py-1.5 text-[13px] no-underline"
+                          className="btn btn-ghost min-h-[44px] px-3 py-1.5 text-[13px] no-underline md:min-h-[40px]"
                         >
                           <span>Detail</span>
                           <ArrowUpRight
@@ -473,7 +473,7 @@ export default function DitmawaOverviewPage() {
             action={
               <Link
                 href="/admin/ditmawa/kalender"
-                className="inline-flex min-h-[40px] items-center gap-1.5 text-[13px] font-semibold text-[var(--primary)] no-underline hover:underline"
+                className="inline-flex min-h-[44px] items-center gap-1.5 text-[13px] font-semibold text-[var(--primary)] no-underline hover:underline md:min-h-[40px]"
               >
                 <CalendarDays className="h-4 w-4" aria-hidden="true" />
                 <span>Buka Kalender</span>

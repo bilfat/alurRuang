@@ -417,7 +417,7 @@ export default function DitmawaFacilityDirectoryPage() {
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="inline-flex min-h-[36px] cursor-pointer items-center rounded-[var(--radius-sm)] px-2 text-[13px] font-medium text-[var(--primary)] hover:underline"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[var(--radius-sm)] px-2 text-[13px] font-medium text-[var(--primary)] hover:underline md:min-h-[36px]"
                 >
                   Reset semua
                 </button>

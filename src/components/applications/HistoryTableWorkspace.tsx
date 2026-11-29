@@ -637,7 +637,7 @@ export function HistoryTableWorkspace({
         return (
           <Link
             href={`${detailBasePath}/${row.applicationId}`}
-            className="btn btn-secondary min-h-[40px] px-3 py-1.5 text-[13px] no-underline"
+            className="btn btn-secondary min-h-[44px] px-3 py-1.5 text-[13px] no-underline md:min-h-[40px]"
           >
             <span>Buka Detail</span>
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />

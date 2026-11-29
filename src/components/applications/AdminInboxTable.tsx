@@ -254,13 +254,22 @@ function parseInitialFilters(
     ? (rawCancel as CancellationStatus)
     : '';
 
+  const unsubmittedOnly = params.get('unsubmitted') === '1';
+  const resolvedTab =
+    unsubmittedOnly &&
+    validTabs.includes('approved') &&
+    tab !== 'approved' &&
+    tab !== 'all'
+      ? 'approved'
+      : tab;
+
   const rawSort = params.get('sort');
   const sortBy: InboxFiltersState['sortBy'] =
     rawSort === 'created_at' ||
     rawSort === 'start_iso' ||
     rawSort === 'updated_at'
       ? rawSort
-      : tab === 'pending_review'
+      : resolvedTab === 'pending_review'
         ? 'created_at'
         : 'updated_at';
 
@@ -268,7 +277,7 @@ function parseInitialFilters(
   const sortDir: SortDirection =
     rawDir === 'asc' || rawDir === 'desc'
       ? rawDir
-      : tab === 'pending_review'
+      : resolvedTab === 'pending_review'
         ? 'asc'
         : 'desc';
 
@@ -280,7 +289,7 @@ function parseInitialFilters(
     rawSize === 10 || rawSize === 20 || rawSize === 50 ? rawSize : 20;
 
   return {
-    tab,
+    tab: resolvedTab,
     search: params.get('q') ?? '',
     buildingId: scopeBuildingId || params.get('building') || '',
     roomId: params.get('room') ?? '',
@@ -288,7 +297,7 @@ function parseInitialFilters(
     conflict,
     bookingStatus,
     cancellationStatus,
-    unsubmittedOnly: params.get('unsubmitted') === '1',
+    unsubmittedOnly,
     sortBy,
     sortDir,
     page,
@@ -883,7 +892,20 @@ export function AdminInboxTable({
 
   const applyMobileDrawer = () => {
     setSearchInput(draftFilters.search);
-    setFilters({ ...draftFilters, page: 1 });
+    setFilters(() => {
+      const needsApprovedTab =
+        roleMode === 'ditmawa' &&
+        draftFilters.unsubmittedOnly &&
+        draftFilters.tab !== 'approved' &&
+        draftFilters.tab !== 'all';
+      return {
+        ...draftFilters,
+        tab: needsApprovedTab ? 'approved' : draftFilters.tab,
+        sortBy: needsApprovedTab ? 'updated_at' : draftFilters.sortBy,
+        sortDir: needsApprovedTab ? 'desc' : draftFilters.sortDir,
+        page: 1,
+      };
+    });
   };
 
   const resetMobileDrawer = () => {
@@ -1084,13 +1106,25 @@ export function AdminInboxTable({
                       <Checkbox
                         label="ACC belum submit gedung"
                         checked={filters.unsubmittedOnly}
-                        onCheckedChange={(val) =>
-                          setFilters((prev) => ({
-                            ...prev,
-                            unsubmittedOnly: val === true,
-                            page: 1,
-                          }))
-                        }
+                        onCheckedChange={(val) => {
+                          const nextUnsubmitted = val === true;
+                          setFilters((prev) => {
+                            const needsApprovedTab =
+                              nextUnsubmitted &&
+                              prev.tab !== 'approved' &&
+                              prev.tab !== 'all';
+                            return {
+                              ...prev,
+                              tab: needsApprovedTab ? 'approved' : prev.tab,
+                              sortBy: needsApprovedTab
+                                ? 'updated_at'
+                                : prev.sortBy,
+                              sortDir: needsApprovedTab ? 'desc' : prev.sortDir,
+                              unsubmittedOnly: nextUnsubmitted,
+                              page: 1,
+                            };
+                          });
+                        }}
                       />
                     </div>
                   </>
@@ -1161,7 +1195,7 @@ export function AdminInboxTable({
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] px-2 text-[13px] font-medium text-[var(--primary)] hover:underline"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] px-2 text-[13px] font-medium text-[var(--primary)] hover:underline md:min-h-[36px]"
                 >
                   Reset semua
                 </button>

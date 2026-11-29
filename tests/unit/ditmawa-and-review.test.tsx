@@ -419,3 +419,111 @@ describe('M38 ReissueGuestAccessModal', () => {
     expect(newExchange.application_id).toBe('app-01');
   });
 });
+
+describe('Fix Round 1 — ACC subfilter tab sync & mobile sticky cancellation bar', () => {
+  it('auto-switches D02 tab to ACC when toggling ACC belum submit gedung from Menunggu Review', async () => {
+    mockPathname = '/admin/ditmawa/pengajuan';
+    mockSearchParams = new URLSearchParams();
+
+    render(
+      <ClientBootstrap>
+        <AdminInboxTable
+          roleMode="ditmawa"
+          detailBasePath="/admin/ditmawa/pengajuan"
+        />
+      </ClientBootstrap>,
+    );
+
+    // Wait for initial pending review items (app-01)
+    expect((await screen.findAllByText('AR-2026-0101')).length).toBeGreaterThan(
+      0,
+    );
+
+    // Toggle "ACC belum submit gedung" checkbox while on Menunggu Review tab
+    const subfilterCheckbox = screen.getByRole('checkbox', {
+      name: /ACC belum submit gedung/i,
+    });
+    fireEvent.click(subfilterCheckbox);
+
+    // Should auto-switch to ACC tab and display app-03 (AR-2026-0103) instead of empty state
+    expect((await screen.findAllByText('AR-2026-0103')).length).toBeGreaterThan(
+      0,
+    );
+    const accTab = screen.getByRole('tab', { name: /^ACC/i });
+    expect(accTab).toHaveAttribute('data-state', 'active');
+  });
+
+  it('renders cancellation buttons inside mobile sticky action bar for LOGAS confirmed bookings', async () => {
+    // Log in as LOGAS Coordinator who manages GSG & Auditorium
+    await api.auth.login({
+      email: SEED_CREDENTIALS.logasCoordinator.email,
+      password: SEED_CREDENTIALS.logasCoordinator.password,
+    });
+
+    // Locate a confirmed future public application and mark cancellation REQUESTED
+    const confirmedApp = getDbSnapshot().applications.find(
+      (a) =>
+        a.facility_type === 'PUBLIC' &&
+        a.booking_status === 'CONFIRMED' &&
+        a.request_lifecycle === 'ACTIVE' &&
+        Date.parse(a.end_iso) > Date.now(),
+    );
+    expect(confirmedApp).toBeDefined();
+
+    const onDecideCancellation = vi.fn();
+    const onCancelOperational = vi.fn();
+
+    // Case 1: Confirmed booking without cancellation request -> CANCEL_OPERATIONAL in mobile bar
+    mutateDb((draft) => {
+      const target = draft.applications.find((a) => a.id === confirmedApp!.id);
+      if (target) target.cancellation_status = 'NONE';
+    });
+
+    render(
+      <ClientBootstrap>
+        <AdminApplicationDetail
+          roleMode="logas"
+          applicationId={confirmedApp!.id}
+          listPath="/admin/logas/pengajuan"
+          calendarPath="/admin/logas/kalender"
+          onDecideCancellation={onDecideCancellation}
+          onCancelOperational={onCancelOperational}
+        />
+      </ClientBootstrap>,
+    );
+
+    const mobileBar1 = await screen.findByTestId('mobile-sticky-action-bar');
+    const cancelOpBtn = within(mobileBar1).getByRole('button', {
+      name: /Batalkan Booking Operasional/i,
+    });
+    fireEvent.click(cancelOpBtn);
+    expect(onCancelOperational).toHaveBeenCalledTimes(1);
+
+    // Case 2: Confirmed booking with cancellation REQUESTED -> Putuskan Pembatalan in mobile bar
+    cleanup();
+    mutateDb((draft) => {
+      const target = draft.applications.find((a) => a.id === confirmedApp!.id);
+      if (target) target.cancellation_status = 'REQUESTED';
+    });
+
+    render(
+      <ClientBootstrap>
+        <AdminApplicationDetail
+          roleMode="logas"
+          applicationId={confirmedApp!.id}
+          listPath="/admin/logas/pengajuan"
+          calendarPath="/admin/logas/kalender"
+          onDecideCancellation={onDecideCancellation}
+          onCancelOperational={onCancelOperational}
+        />
+      </ClientBootstrap>,
+    );
+
+    const mobileBar2 = await screen.findByTestId('mobile-sticky-action-bar');
+    const decideCancelBtn = within(mobileBar2).getByRole('button', {
+      name: /Putuskan Pembatalan/i,
+    });
+    fireEvent.click(decideCancelBtn);
+    expect(onDecideCancellation).toHaveBeenCalledTimes(1);
+  });
+});
