@@ -217,6 +217,28 @@ export function FacilityCatalog({
     };
   }, [refreshTick]);
 
+  // Single centralized search debounce (avoids duplicate timers from mobile + desktop inputs
+  // and skips redundant page resets when filters.search already matches)
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setFilters((prev) =>
+        prev.search === searchInputValue
+          ? prev
+          : { ...prev, search: searchInputValue, page: 1 },
+      );
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchInputValue]);
+
+  const handleSearchInputChange = React.useCallback((nextValue: string) => {
+    setSearchInputValue(nextValue);
+    if (nextValue === '') {
+      setFilters((prev) =>
+        prev.search === '' ? prev : { ...prev, search: '', page: 1 },
+      );
+    }
+  }, []);
+
   // Keep URL synced with active non-sensitive filters
   const lastSerializedRef = React.useRef<string>(searchParams.toString());
   React.useEffect(() => {
@@ -587,9 +609,8 @@ export function FacilityCatalog({
         <div className="flex items-stretch gap-2">
           <SearchInput
             value={searchInputValue}
-            onValueChange={setSearchInputValue}
-            debounceMs={250}
-            onDebouncedChange={(val) => updateFilters({ search: val })}
+            onValueChange={handleSearchInputChange}
+            debounceMs={0}
             placeholder="Cari ruangan, gedung, atau perlengkapan…"
             aria-label="Cari fasilitas"
             containerClassName="flex-1"
@@ -641,9 +662,8 @@ export function FacilityCatalog({
           <SearchInput
             label="Kata kunci"
             value={searchInputValue}
-            onValueChange={setSearchInputValue}
-            debounceMs={250}
-            onDebouncedChange={(val) => updateFilters({ search: val })}
+            onValueChange={handleSearchInputChange}
+            debounceMs={0}
             placeholder="Nama ruangan, kode, gedung, atau fasilitas…"
             containerClassName="col-span-4"
           />

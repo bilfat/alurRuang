@@ -138,7 +138,7 @@ export default function GuidePage() {
                     <a
                       href={`#${sec.id}`}
                       onClick={() => setMobileTocOpen(false)}
-                      className="block rounded-[var(--radius-sm)] px-2 py-1.5 text-[var(--text-secondary)] no-underline hover:bg-[var(--slate-100)] hover:text-[var(--primary)]"
+                      className="flex min-h-[44px] items-center rounded-[var(--radius-sm)] px-2 py-2 text-[var(--text-secondary)] no-underline hover:bg-[var(--slate-100)] hover:text-[var(--primary)]"
                     >
                       {sec.label}
                     </a>

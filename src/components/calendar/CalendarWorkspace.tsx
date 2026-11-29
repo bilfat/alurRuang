@@ -347,16 +347,22 @@ export function CalendarWorkspace({
   const [draftBuilding, setDraftBuilding] = React.useState(buildingIdFilter);
   const [draftRoom, setDraftRoom] = React.useState(roomIdFilter);
 
-  // Sync external scopeBuildingId changes cleanly for Tasks 6–8
+  // Sync external scopeBuildingId changes cleanly for Tasks 6–8 (only on change after mount)
+  const prevScopeBuildingRef = React.useRef<string | undefined>(scopeBuildingId);
   React.useEffect(() => {
+    if (prevScopeBuildingRef.current === scopeBuildingId) return;
+    prevScopeBuildingRef.current = scopeBuildingId;
     if (scopeBuildingId !== undefined) {
       setBuildingIdFilter(scopeBuildingId);
       setRoomIdFilter('');
     }
   }, [scopeBuildingId]);
 
-  // Reset room selection when external faculty scope changes
+  // Reset room selection when external faculty scope actually changes after mount
+  const prevScopeFacultyRef = React.useRef<string | undefined>(scopeFacultyId);
   React.useEffect(() => {
+    if (prevScopeFacultyRef.current === scopeFacultyId) return;
+    prevScopeFacultyRef.current = scopeFacultyId;
     if (scopeFacultyId !== undefined) {
       setBuildingIdFilter('');
       setRoomIdFilter('');
@@ -368,8 +374,8 @@ export function CalendarWorkspace({
   const [rooms, setRooms] = React.useState<ScopedRoomInfo[]>([]);
   const [metaLoading, setMetaLoading] = React.useState(true);
 
-  // Calendar data
-  const [items, setItems] = React.useState<NormalizedCalendarItem[]>([]);
+  // Calendar data (raw fetched items; client-side facilityTypeFilter applied in useMemo)
+  const [rawItems, setRawItems] = React.useState<NormalizedCalendarItem[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [refreshTick, setRefreshTick] = React.useState(0);
@@ -561,20 +567,8 @@ export function CalendarWorkspace({
         })
         .then((res) => {
           if (cancelled) return;
-          // Filter by facilityTypeFilter if selected and no specific building/room
-          const allowedRoomIds = facilityTypeFilter
-            ? new Set(
-                rooms
-                  .filter((r) => r.facilityType === facilityTypeFilter)
-                  .map((r) => r.id),
-              )
-            : null;
-
           const normalized: NormalizedCalendarItem[] = [];
           for (const entry of res.entries) {
-            if (allowedRoomIds && rooms.length > 0 && !allowedRoomIds.has(entry.room_id)) {
-              continue;
-            }
             normalized.push({
               id: entry.id,
               roomId: entry.room_id,
@@ -599,7 +593,7 @@ export function CalendarWorkspace({
               rawPublic: entry,
             });
           }
-          setItems(normalized);
+          setRawItems(normalized);
         })
         .catch((err: unknown) => {
           if (cancelled) return;
@@ -677,7 +671,7 @@ export function CalendarWorkspace({
           normalized.sort(
             (a, b) => Date.parse(a.startIso) - Date.parse(b.startIso),
           );
-          setItems(normalized);
+          setRawItems(normalized);
         })
         .catch((err: unknown) => {
           if (cancelled) return;
@@ -701,13 +695,24 @@ export function CalendarWorkspace({
     buildingIdFilter,
     scopeBuildingId,
     scopeFacultyId,
-    facilityTypeFilter,
     showPendingOverlay,
     dateRange.fromIso,
     dateRange.toIso,
-    rooms,
     refreshTick,
   ]);
+
+  // Apply client-side facilityTypeFilter without re-fetching availability
+  const items = React.useMemo(() => {
+    if (!isPublicMode || !facilityTypeFilter || rooms.length === 0) {
+      return rawItems;
+    }
+    const allowedRoomIds = new Set(
+      rooms
+        .filter((r) => r.facilityType === facilityTypeFilter)
+        .map((r) => r.id),
+    );
+    return rawItems.filter((item) => allowedRoomIds.has(item.roomId));
+  }, [rawItems, isPublicMode, facilityTypeFilter, rooms]);
 
   // Period navigation handlers
   const handlePrev = () => {
@@ -1283,7 +1288,7 @@ export function CalendarWorkspace({
                     aria-pressed={active}
                     onClick={() => setView(opt.id)}
                     className={[
-                      'min-h-[38px] cursor-pointer rounded-[var(--radius-sm)] px-3 text-[13px] font-semibold transition-colors md:min-h-[34px]',
+                      'min-h-[44px] cursor-pointer rounded-[var(--radius-sm)] px-3 text-[13px] font-semibold transition-colors md:min-h-[36px]',
                       opt.desktopPreferred ? 'hidden sm:inline-flex sm:items-center' : 'inline-flex items-center',
                       active
                         ? 'bg-[var(--surface)] text-[var(--primary)] shadow-[var(--shadow-1)]'
@@ -1696,9 +1701,9 @@ export function CalendarWorkspace({
                   const confirmedCount = dayItems.filter(
                     (i) => i.kind === 'CONFIRMED' || i.kind === 'EXTERNAL',
                   ).length;
-                  const pendingCount = dayItems.filter(
-                    (i) => i.kind === 'PENDING',
-                  ).length;
+                  const pendingCount = dayItems
+                    .filter((i) => i.kind === 'PENDING')
+                    .reduce((sum, i) => sum + Math.max(1, i.pendingCount), 0);
                   const blockedCount = dayItems.filter(
                     (i) => i.kind === 'BLOCKED',
                   ).length;
@@ -1716,7 +1721,7 @@ export function CalendarWorkspace({
                       }}
                       aria-label={`${formatWibDate(`${dayYmd}T12:00:00+07:00`)}, ${confirmedCount} terpesan, ${pendingCount} pengajuan, ${blockedCount} blokir`}
                       className={[
-                        'flex min-h-[82px] cursor-pointer flex-col items-start justify-between p-2 text-left transition-colors hover:bg-[var(--surface-hover)] sm:min-h-[104px] sm:p-2.5',
+                        'flex min-h-[82px] min-w-0 cursor-pointer flex-col items-start justify-between overflow-hidden p-1.5 text-left transition-colors hover:bg-[var(--surface-hover)] sm:min-h-[104px] sm:p-2.5',
                         inCurrentMonth
                           ? 'bg-[var(--surface)]'
                           : 'bg-[var(--slate-50)] opacity-60',
@@ -1724,7 +1729,7 @@ export function CalendarWorkspace({
                     >
                       <span
                         className={[
-                          'tabular inline-flex h-6 w-6 items-center justify-center rounded-full text-[12px] font-semibold',
+                          'tabular inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold',
                           isToday
                             ? 'bg-[var(--primary)] text-[var(--white)]'
                             : 'text-[var(--text-primary)]',
@@ -1733,19 +1738,19 @@ export function CalendarWorkspace({
                         {Number(dayYmd.slice(8, 10))}
                       </span>
 
-                      <div className="mt-1 flex w-full flex-col gap-1">
+                      <div className="mt-1 flex w-full min-w-0 flex-col gap-1">
                         {confirmedCount > 0 ? (
-                          <span className="tabular truncate rounded-[var(--radius-xs)] bg-[var(--success-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--success-fg)]">
+                          <span className="tabular block w-full truncate rounded-[var(--radius-xs)] bg-[var(--success-bg)] px-1 py-0.5 text-[10px] font-semibold text-[var(--success-fg)] sm:px-1.5 sm:text-[11px]">
                             {confirmedCount} terpesan
                           </span>
                         ) : null}
                         {pendingCount > 0 ? (
-                          <span className="tabular truncate rounded-[var(--radius-xs)] bg-[var(--warning-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--warning-fg)]">
+                          <span className="tabular block w-full truncate rounded-[var(--radius-xs)] bg-[var(--warning-bg)] px-1 py-0.5 text-[10px] font-semibold text-[var(--warning-fg)] sm:px-1.5 sm:text-[11px]">
                             {pendingCount} pengajuan
                           </span>
                         ) : null}
                         {blockedCount > 0 ? (
-                          <span className="tabular truncate rounded-[var(--radius-xs)] bg-[var(--unavailable-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--unavailable-fg)]">
+                          <span className="tabular block w-full truncate rounded-[var(--radius-xs)] bg-[var(--unavailable-bg)] px-1 py-0.5 text-[10px] font-semibold text-[var(--unavailable-fg)] sm:px-1.5 sm:text-[11px]">
                             {blockedCount} blokir
                           </span>
                         ) : null}
@@ -1793,7 +1798,7 @@ export function CalendarWorkspace({
                             setAnchorDate(dayYmd);
                             setView('day');
                           }}
-                          className="btn btn-link min-h-[36px] text-[13px]"
+                          className="btn btn-link min-h-[44px] text-[13px] md:min-h-[36px]"
                         >
                           Lihat slot harian
                         </button>

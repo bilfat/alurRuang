@@ -173,6 +173,98 @@ describe('CalendarWorkspace — public anonymity, M04 -> M02 wiring, and admin m
     fireEvent.click(externalButtons[0]!);
     expect(onCreateExternal).toHaveBeenCalledTimes(1);
   });
+
+  it('preserves initialRoomId on mount when scopeBuildingId is passed, and clears it only when scopeBuildingId changes', async () => {
+    await api.auth.login({
+      email: SEED_CREDENTIALS.logasCoordinator.email,
+      password: SEED_CREDENTIALS.logasCoordinator.password,
+    });
+
+    const db = getDbSnapshot();
+    const gsgRoom = db.rooms.find(
+      (r) => r.building_id === 'bld-gsg' && r.is_active,
+    );
+    expect(gsgRoom).toBeDefined();
+
+    const getCalendarSpy = vi.spyOn(api.admin, 'getCalendar');
+
+    try {
+      const { rerender } = render(
+        <ClientBootstrap>
+          <CalendarWorkspace
+            mode="logas"
+            scopeBuildingId="bld-gsg"
+            initialRoomId={gsgRoom!.id}
+            initialView="day"
+          />
+        </ClientBootstrap>,
+      );
+
+      // Day timetable header for the specific initialRoomId should render (preserved on mount)
+      expect(await screen.findByText(gsgRoom!.name)).toBeInTheDocument();
+      expect(getCalendarSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          room_id: gsgRoom!.id,
+          building_id: 'bld-gsg',
+        }),
+      );
+
+      // Changing scopeBuildingId after mount clears roomIdFilter
+      rerender(
+        <ClientBootstrap>
+          <CalendarWorkspace
+            mode="logas"
+            scopeBuildingId="bld-auditorium"
+            initialRoomId={gsgRoom!.id}
+            initialView="day"
+          />
+        </ClientBootstrap>,
+      );
+
+      await waitFor(() => {
+        expect(getCalendarSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            building_id: 'bld-auditorium',
+            room_id: undefined,
+          }),
+        );
+      });
+    } finally {
+      getCalendarSpy.mockRestore();
+    }
+  });
+
+  it('fetches public availability once on mount and sums clustered pending applications in Month view', async () => {
+    const db = getDbSnapshot();
+    const gsgPending = db.applications.find((a) => a.id === 'app-gsg-a');
+    expect(gsgPending).toBeDefined();
+    const parts = extractWibDateAndTime(gsgPending!.start_iso);
+    expect(parts).not.toBeNull();
+
+    const availSpy = vi.spyOn(api.public, 'getAvailability');
+
+    try {
+      render(
+        <ClientBootstrap>
+          <CalendarWorkspace
+            mode="public"
+            initialRoomId={gsgPending!.room_id}
+            initialDate={parts!.date}
+            initialView="month"
+          />
+        </ClientBootstrap>,
+      );
+
+      // GSG conflict scenario has multiple overlapping pending requests on that day (>1)
+      const pendingPill = await screen.findByText(/^[2-9]\d*\s+pengajuan$/i);
+      expect(pendingPill).toBeInTheDocument();
+
+      // Should not double-fetch availability when rooms metadata resolves
+      expect(availSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      availSpy.mockRestore();
+    }
+  });
 });
 
 describe('FacilityCatalog — filter states, first-empty (T57), and Quick-View modal', () => {

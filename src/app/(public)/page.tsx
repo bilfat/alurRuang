@@ -332,7 +332,7 @@ export default function HomePage() {
                 </div>
                 <Link
                   href="/kalender"
-                  className="btn btn-link min-h-[36px] text-[13px]"
+                  className="btn btn-link min-h-[44px] text-[13px] md:min-h-[36px]"
                 >
                   Buka kalender
                 </Link>
