@@ -13,9 +13,12 @@ import { OverlayHost } from './OverlayHost';
 import { registerOverlayRenderer } from './registry';
 import { ToastProvider } from './ToastContext';
 import { AccessHelpModal } from './modals/AccessHelpModal';
+import { BuildingSubmitModal } from './modals/BuildingSubmitModal';
+import { CancelRequestModal } from './modals/CancelRequestModal';
 import { ChangePasswordModal } from './modals/ChangePasswordModal';
 import { ConflictWarningModal } from './modals/ConflictWarningModal';
 import { DeactivateConfirmModal } from './modals/DeactivateConfirmModal';
+import { DeclineOfferModal } from './modals/DeclineOfferModal';
 import { DirtyGuardModal } from './modals/DirtyGuardModal';
 import { DocumentViewerModal } from './modals/DocumentViewerModal';
 import { FileReplaceModal } from './modals/FileReplaceModal';
@@ -24,7 +27,10 @@ import { LogoutModal } from './modals/LogoutModal';
 import { PolicyDiffModal } from './modals/PolicyDiffModal';
 import { PublicSlotModal } from './modals/PublicSlotModal';
 import { ReadonlyReferenceModal } from './modals/ReadonlyReferenceModal';
+import { RecoveryApplyModal } from './modals/RecoveryApplyModal';
+import { RevisionSubmitModal } from './modals/RevisionSubmitModal';
 import { StaleConflictModal } from './modals/StaleConflictModal';
+import { SubmitConfirmModal } from './modals/SubmitConfirmModal';
 import { FacilityQuickViewModal } from '@/components/facilities/FacilityDetailView';
 
 let coreRegistered = false;
@@ -86,6 +92,29 @@ export function registerCoreOverlays(): void {
   registerOverlayRenderer('facility-quick-view', FacilityQuickViewModal, {
     size: 'xl',
     mobileSheet: true,
+  });
+  registerOverlayRenderer('submit-confirm', SubmitConfirmModal, {
+    size: 'lg',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('revision-submit', RevisionSubmitModal, {
+    size: 'lg',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('building-submit', BuildingSubmitModal, {
+    size: 'lg',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('recovery-apply', RecoveryApplyModal, {
+    size: 'lg',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('cancel-request', CancelRequestModal, {
+    size: 'md',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('decline-offer', DeclineOfferModal, {
+    size: 'sm',
   });
 }
 

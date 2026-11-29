@@ -50,7 +50,12 @@ export function DocumentViewerModal(
   const activeBlobUrlRef = React.useRef<string | null>(null);
 
   const isPrivate = props.mode === 'private-document';
+  const isLocalDraft = props.mode === 'local-draft';
   const documentId = isPrivate ? props.documentId : null;
+  const draftBlob = isLocalDraft ? props.blob : null;
+  const draftFilename = isLocalDraft ? props.filename : null;
+  const draftMime = isLocalDraft ? props.mimeType : null;
+  const draftSize = isLocalDraft ? props.sizeBytes : null;
 
   const revokeActiveBlob = React.useCallback(() => {
     if (
@@ -63,6 +68,30 @@ export function DocumentViewerModal(
       activeBlobUrlRef.current = null;
     }
   }, []);
+
+  React.useEffect(() => {
+    if (!isLocalDraft || !draftBlob || !draftFilename || !draftMime) {
+      return;
+    }
+    revokeActiveBlob();
+    if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      const url = URL.createObjectURL(draftBlob);
+      activeBlobUrlRef.current = url;
+      setGrant({
+        access_token: 'local-draft',
+        document_id: 'local-draft',
+        filename: draftFilename,
+        mime_type: draftMime,
+        size_bytes: draftSize ?? draftBlob.size,
+        blob_url: url,
+        expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
+      });
+    }
+    setLoading(false);
+    return () => {
+      revokeActiveBlob();
+    };
+  }, [isLocalDraft, draftBlob, draftFilename, draftMime, draftSize, revokeActiveBlob]);
 
   React.useEffect(() => {
     if (!isPrivate || !documentId) {
@@ -116,18 +145,22 @@ export function DocumentViewerModal(
   const headerTitle =
     props.mode === 'public-photo'
       ? props.title
-      : props.title || grant?.filename || props.filename || 'Pratinjau Dokumen';
+      : props.mode === 'local-draft'
+        ? props.title
+        : props.title || grant?.filename || props.filename || 'Pratinjau Dokumen';
 
   const headerSubtitle =
     props.mode === 'public-photo'
       ? props.subtitle
-      : [
-          props.documentType,
-          typeof props.version === 'number' ? `Versi ${props.version}` : null,
-          grant ? formatBytes(grant.size_bytes) : null,
-        ]
-          .filter(Boolean)
-          .join(' · ') || undefined;
+      : props.mode === 'local-draft'
+        ? `${props.filename} · ${formatBytes(props.sizeBytes)} · Draf lokal`
+        : [
+            props.documentType,
+            typeof props.version === 'number' ? `Versi ${props.version}` : null,
+            grant ? formatBytes(grant.size_bytes) : null,
+          ]
+            .filter(Boolean)
+            .join(' · ') || undefined;
 
   const isImageGrant = Boolean(grant && grant.mime_type.startsWith('image/'));
   const isPdfGrant = Boolean(grant && grant.mime_type === 'application/pdf');

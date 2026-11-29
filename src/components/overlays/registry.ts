@@ -6,7 +6,12 @@
 
 import type * as React from 'react';
 import type { KeyValueItem } from '@/components/ui/cards';
-import type { FacilityType, StatusTone } from '@/types/domain';
+import type {
+  ApprovalRoute,
+  DocumentImpactKind,
+  FacilityType,
+  StatusTone,
+} from '@/types/domain';
 
 export type OverlaySize =
   | 'xs'
@@ -36,6 +41,14 @@ export type DocumentViewerModalProps =
       documentType?: string;
       version?: number;
       filename?: string;
+    }
+  | {
+      mode: 'local-draft';
+      title: string;
+      filename: string;
+      mimeType: string;
+      sizeBytes: number;
+      blob: Blob;
     };
 
 export interface ConflictWarningModalProps {
@@ -206,6 +219,96 @@ export interface FacilityQuickViewModalProps {
   initialEndTime?: string;
 }
 
+export interface SubmitConfirmModalProps {
+  eventName: string;
+  roomName: string;
+  buildingName: string;
+  ownerUnitName: string;
+  facilityType: FacilityType;
+  approvalRoute: ApprovalRoute;
+  startIso: string;
+  endIso: string;
+  participantCount: number;
+  uploadedFilesCount: number;
+  consentAccepted: boolean;
+  pendingOverlapCount?: number;
+  onConfirmSubmit: () => Promise<void>;
+  onSlotConflict?: () => void;
+}
+
+export interface RevisionSubmitModalProps {
+  reference: string;
+  targetReviewerLabel: string;
+  approvalImpactNote: string;
+  fieldDiffs: Array<{ label: string; before: string; after: string }>;
+  replacedFiles: Array<{ label: string; filename: string }>;
+  onConfirmSubmit: () => Promise<void>;
+  onStaleConflict?: () => Promise<void> | void;
+}
+
+export interface BuildingSubmitModalProps {
+  reference: string;
+  eventName: string;
+  roomName: string;
+  buildingName: string;
+  startIso: string;
+  endIso: string;
+  accProofSummary: string;
+  forwardedDocs: Array<{ label: string; filename: string }>;
+  extraDocs: Array<{ label: string; filename: string }>;
+  onConfirmSubmit: () => Promise<void>;
+  onSlotConflict?: () => void;
+  onStaleConflict?: () => Promise<void> | void;
+  onViewAlternatives?: () => void;
+}
+
+export interface RecoveryApplyModalProps {
+  reference: string;
+  beforeSummary: {
+    roomName: string;
+    buildingName: string;
+    ownerUnitName: string;
+    startIso: string;
+    endIso: string;
+  };
+  afterSummary: {
+    roomName: string;
+    buildingName: string;
+    ownerUnitName: string;
+    startIso: string;
+    endIso: string;
+  };
+  documentImpacts: Array<{
+    label: string;
+    filename: string;
+    impact: DocumentImpactKind;
+    note: string;
+  }>;
+  approvalImpactSummary: string;
+  isCrossUnitReroute: boolean;
+  onConfirmApply: () => Promise<void>;
+  onStaleConflict?: () => Promise<void> | void;
+  onSlotConflict?: () => void;
+}
+
+export interface CancelRequestModalProps {
+  reference: string;
+  eventName: string;
+  roomName: string;
+  startIso: string;
+  endIso: string;
+  isConfirmedBooking: boolean;
+  onConfirmCancel: (reason: string) => Promise<void>;
+  onStaleConflict?: () => Promise<void> | void;
+}
+
+export interface DeclineOfferModalProps {
+  offerSummary: string;
+  expiresAt: string;
+  onConfirmDecline: (reason: string) => Promise<void>;
+  onStaleConflict?: () => Promise<void> | void;
+}
+
 export interface CoreOverlayPropsMap {
   'document-viewer': DocumentViewerModalProps;
   'conflict-warning': ConflictWarningModalProps;
@@ -222,6 +325,12 @@ export interface CoreOverlayPropsMap {
   'mobile-nav': MobileNavDrawerProps;
   'public-slot': PublicSlotModalProps;
   'facility-quick-view': FacilityQuickViewModalProps;
+  'submit-confirm': SubmitConfirmModalProps;
+  'revision-submit': RevisionSubmitModalProps;
+  'building-submit': BuildingSubmitModalProps;
+  'recovery-apply': RecoveryApplyModalProps;
+  'cancel-request': CancelRequestModalProps;
+  'decline-offer': DeclineOfferModalProps;
 }
 
 export type CoreOverlayType = keyof CoreOverlayPropsMap;
