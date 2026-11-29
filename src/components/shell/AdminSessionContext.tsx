@@ -438,6 +438,10 @@ export function AdminSessionProvider({
   );
 }
 
+export function useOptionalAdminSession(): AdminSessionContextValue | null {
+  return React.useContext(AdminSessionContext);
+}
+
 export function useAdminSession(): AdminSessionContextValue {
   const ctx = React.useContext(AdminSessionContext);
   if (!ctx) {

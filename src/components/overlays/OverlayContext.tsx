@@ -25,6 +25,7 @@ export interface OverlayContextValue {
   };
   closeOverlay: (force?: boolean) => void;
   setPending: (next: boolean) => void;
+  setCloseGuard: (guard: (() => boolean) | null) => void;
 }
 
 const OverlayContext = React.createContext<OverlayContextValue | null>(null);
@@ -34,6 +35,7 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
     React.useState<ActiveOverlayState | null>(null);
   const [pending, setPendingState] = React.useState(false);
   const pendingRef = React.useRef(false);
+  const closeGuardRef = React.useRef<(() => boolean) | null>(null);
   const seqRef = React.useRef(0);
 
   const setPending = React.useCallback((next: boolean) => {
@@ -41,10 +43,15 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
     setPendingState(next);
   }, []);
 
+  const setCloseGuard = React.useCallback((guard: (() => boolean) | null) => {
+    closeGuardRef.current = guard;
+  }, []);
+
   const openOverlay = React.useCallback(
     (type: string, props?: unknown) => {
       seqRef.current += 1;
       pendingRef.current = false;
+      closeGuardRef.current = null;
       setPendingState(false);
       setActiveOverlay({
         type,
@@ -59,6 +66,7 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
     (type: string, props?: unknown) => {
       seqRef.current += 1;
       pendingRef.current = false;
+      closeGuardRef.current = null;
       setPendingState(false);
       setActiveOverlay({
         type,
@@ -73,7 +81,11 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
     if (pendingRef.current && !force) {
       return;
     }
+    if (!force && closeGuardRef.current && !closeGuardRef.current()) {
+      return;
+    }
     pendingRef.current = false;
+    closeGuardRef.current = null;
     setPendingState(false);
     setActiveOverlay(null);
   }, []);
@@ -86,8 +98,17 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
       replaceOverlay: replaceOverlay as OverlayContextValue['replaceOverlay'],
       closeOverlay,
       setPending,
+      setCloseGuard,
     }),
-    [activeOverlay, pending, openOverlay, replaceOverlay, closeOverlay, setPending],
+    [
+      activeOverlay,
+      pending,
+      openOverlay,
+      replaceOverlay,
+      closeOverlay,
+      setPending,
+      setCloseGuard,
+    ],
   );
 
   return (

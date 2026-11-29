@@ -3,7 +3,7 @@
 // Client bootstrap mounted inside root Server Component layout:
 // provides ToastProvider, OverlayProvider, OverlayHost, registers core & domain modals,
 // and installs DevTools QA hooks once on mount.
-// PRD Ref: M01–M10, M16–M17, M20–M21, M23, M25, M27–M28, M30–M31, M38; Design Ref: §4.3, §13
+// PRD Ref: M01–M10, M13, M15–M17, M20–M25, M27–M28, M30–M31, M38; Design Ref: §4.3, §13
 
 import * as React from 'react';
 import { registerQaHooks } from '@/lib/engine/test-hooks';
@@ -17,15 +17,19 @@ import { ApproveLetterModal } from './modals/ApproveLetterModal';
 import { BuildingSubmitModal } from './modals/BuildingSubmitModal';
 import { CalendarEventDetailModal } from './modals/CalendarEventDetailModal';
 import { CancelRequestModal } from './modals/CancelRequestModal';
+import { CancellationDecisionModal } from './modals/CancellationDecisionModal';
 import { ChangePasswordModal } from './modals/ChangePasswordModal';
+import { ConfirmBookingModal } from './modals/ConfirmBookingModal';
 import { ConflictWarningModal } from './modals/ConflictWarningModal';
 import { DeactivateConfirmModal } from './modals/DeactivateConfirmModal';
 import { DeclineOfferModal } from './modals/DeclineOfferModal';
 import { DirtyGuardModal } from './modals/DirtyGuardModal';
 import { DocumentViewerModal } from './modals/DocumentViewerModal';
+import { ExternalScheduleModal } from './modals/ExternalScheduleModal';
 import { FileReplaceModal } from './modals/FileReplaceModal';
 import { GuestVerifyModal } from './modals/GuestVerifyModal';
 import { LogoutModal } from './modals/LogoutModal';
+import { MasterFormDrawer } from './modals/MasterFormDrawer';
 import { PolicyDiffModal } from './modals/PolicyDiffModal';
 import { PublicSlotModal } from './modals/PublicSlotModal';
 import { ReadonlyReferenceModal } from './modals/ReadonlyReferenceModal';
@@ -34,6 +38,7 @@ import { ReissueGuestAccessModal } from './modals/ReissueGuestAccessModal';
 import { RejectApplicationModal } from './modals/RejectApplicationModal';
 import { RequestRevisionModal } from './modals/RequestRevisionModal';
 import { RevisionSubmitModal } from './modals/RevisionSubmitModal';
+import { ScheduleBlockModal } from './modals/ScheduleBlockModal';
 import { StaleConflictModal } from './modals/StaleConflictModal';
 import { SubmitConfirmModal } from './modals/SubmitConfirmModal';
 import { FacilityQuickViewModal } from '@/components/facilities/FacilityDetailView';
@@ -140,6 +145,26 @@ export function registerCoreOverlays(): void {
   registerOverlayRenderer('reissue-guest-access', ReissueGuestAccessModal, {
     size: 'md',
     mobileSheet: true,
+  });
+  registerOverlayRenderer('confirm-booking', ConfirmBookingModal, {
+    size: 'lg',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('schedule-block', ScheduleBlockModal, {
+    size: 'md',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('cancellation-decision', CancellationDecisionModal, {
+    size: 'md',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('external-schedule', ExternalScheduleModal, {
+    size: 'md',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('master-form-drawer', MasterFormDrawer, {
+    size: 'drawer',
+    presentation: 'drawer-right',
   });
 }
 

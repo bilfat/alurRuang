@@ -383,6 +383,87 @@ export interface ReissueGuestAccessModalProps {
   onStaleConflict?: () => Promise<void> | void;
 }
 
+export interface ConfirmBookingModalProps {
+  applicationId: string;
+  reference: string;
+  eventName: string;
+  roomName: string;
+  buildingName: string;
+  startIso: string;
+  endIso: string;
+  version: number;
+  letterApprovedAt?: string | null;
+  letterApprovedBy?: string | null;
+  competingPendingCount?: number;
+  onConfirmed?: (updated: Application) => void;
+  onStaleConflict?: () => Promise<void> | void;
+}
+
+export interface ScheduleBlockModalProps {
+  roleMode: 'logas' | 'faculty';
+  scopeBuildingId?: string;
+  scopeFacultyId?: string;
+  existingEntry?: CalendarEntry;
+  prefill?: {
+    roomId?: string;
+    date?: string;
+    startTime?: string;
+    endTime?: string;
+  };
+  onSaved?: (entry: CalendarEntry) => void;
+  onStaleConflict?: () => Promise<void> | void;
+}
+
+export interface CancellationDecisionModalProps {
+  mode: 'decide_request' | 'operational_cancel';
+  applicationId: string;
+  reference: string;
+  eventName: string;
+  roomName: string;
+  buildingName: string;
+  startIso: string;
+  endIso: string;
+  version: number;
+  applicantCancelReason?: string | null;
+  onCompleted?: (updated: Application) => void;
+  onStaleConflict?: () => Promise<void> | void;
+}
+
+export interface ExternalScheduleModalProps {
+  roleMode: 'logas' | 'faculty';
+  scopeBuildingId?: string;
+  scopeFacultyId?: string;
+  existingEntry?: CalendarEntry;
+  prefill?: {
+    roomId?: string;
+    date?: string;
+    startTime?: string;
+    endTime?: string;
+  };
+  onSaved?: (entry: CalendarEntry) => void;
+  onStaleConflict?: () => Promise<void> | void;
+}
+
+export type MasterFormDrawerMode =
+  | 'building-create'
+  | 'building-edit'
+  | 'room-create'
+  | 'room-edit'
+  | 'room-rules';
+
+export interface MasterFormDrawerProps {
+  mode: MasterFormDrawerMode;
+  roleMode: 'logas' | 'faculty';
+  basePath: string;
+  buildingId?: string;
+  roomId?: string;
+  initialBuildingId?: string;
+  activeBuildingId?: string;
+  activeFacultyId?: string;
+  onDirtyChange?: (dirty: boolean) => void;
+  onSaved?: () => void;
+}
+
 export interface CoreOverlayPropsMap {
   'document-viewer': DocumentViewerModalProps;
   'conflict-warning': ConflictWarningModalProps;
@@ -410,6 +491,11 @@ export interface CoreOverlayPropsMap {
   'reject-application': RejectApplicationModalProps;
   'calendar-event-detail': CalendarEventDetailModalProps;
   'reissue-guest-access': ReissueGuestAccessModalProps;
+  'confirm-booking': ConfirmBookingModalProps;
+  'schedule-block': ScheduleBlockModalProps;
+  'cancellation-decision': CancellationDecisionModalProps;
+  'external-schedule': ExternalScheduleModalProps;
+  'master-form-drawer': MasterFormDrawerProps;
 }
 
 export type CoreOverlayType = keyof CoreOverlayPropsMap;
