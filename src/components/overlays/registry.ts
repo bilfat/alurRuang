@@ -399,6 +399,21 @@ export interface ConfirmBookingModalProps {
   onStaleConflict?: () => Promise<void> | void;
 }
 
+export interface ApproveFacultyAtomicModalProps {
+  applicationId: string;
+  reference: string;
+  eventName: string;
+  roomName: string;
+  buildingName: string;
+  ownerUnitName?: string;
+  startIso: string;
+  endIso: string;
+  version: number;
+  competingPendingCount?: number;
+  onApproved?: (updated: Application) => void;
+  onStaleConflict?: () => Promise<void> | void;
+}
+
 export interface ScheduleBlockModalProps {
   roleMode: 'logas' | 'faculty';
   scopeBuildingId?: string;
@@ -492,6 +507,7 @@ export interface CoreOverlayPropsMap {
   'calendar-event-detail': CalendarEventDetailModalProps;
   'reissue-guest-access': ReissueGuestAccessModalProps;
   'confirm-booking': ConfirmBookingModalProps;
+  'approve-faculty-atomic': ApproveFacultyAtomicModalProps;
   'schedule-block': ScheduleBlockModalProps;
   'cancellation-decision': CancellationDecisionModalProps;
   'external-schedule': ExternalScheduleModalProps;

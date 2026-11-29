@@ -3,7 +3,7 @@
 // Client bootstrap mounted inside root Server Component layout:
 // provides ToastProvider, OverlayProvider, OverlayHost, registers core & domain modals,
 // and installs DevTools QA hooks once on mount.
-// PRD Ref: M01–M10, M13, M15–M17, M20–M25, M27–M28, M30–M31, M38; Design Ref: §4.3, §13
+// PRD Ref: M01–M10, M13–M17, M20–M25, M27–M28, M30–M31, M38; Design Ref: §4.3, §13
 
 import * as React from 'react';
 import { registerQaHooks } from '@/lib/engine/test-hooks';
@@ -13,6 +13,7 @@ import { OverlayHost } from './OverlayHost';
 import { registerOverlayRenderer } from './registry';
 import { ToastProvider } from './ToastContext';
 import { AccessHelpModal } from './modals/AccessHelpModal';
+import { ApproveFacultyAtomicModal } from './modals/ApproveFacultyAtomicModal';
 import { ApproveLetterModal } from './modals/ApproveLetterModal';
 import { BuildingSubmitModal } from './modals/BuildingSubmitModal';
 import { CalendarEventDetailModal } from './modals/CalendarEventDetailModal';
@@ -150,6 +151,14 @@ export function registerCoreOverlays(): void {
     size: 'lg',
     mobileSheet: true,
   });
+  registerOverlayRenderer(
+    'approve-faculty-atomic',
+    ApproveFacultyAtomicModal,
+    {
+      size: 'lg',
+      mobileSheet: true,
+    },
+  );
   registerOverlayRenderer('schedule-block', ScheduleBlockModal, {
     size: 'md',
     mobileSheet: true,

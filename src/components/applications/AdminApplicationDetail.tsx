@@ -235,7 +235,10 @@ function buildAdminTimeline(app: Application): TimelineItem[] {
     } else if (dec.stage === 'BOOKING' && dec.result === 'REJECTED') {
       title = 'Peminjaman ditolak pengelola gedung';
       state = 'error';
-    } else if (dec.stage === 'FACULTY_ATOMIC' && dec.result === 'CONFIRMED') {
+    } else if (
+      dec.stage === 'FACULTY_ATOMIC' &&
+      (dec.result === 'CONFIRMED' || dec.result === 'APPROVED_AND_CONFIRMED')
+    ) {
       title = 'Surat disetujui & booking dikonfirmasi Fakultas';
     } else if (
       dec.stage === 'FACULTY_ATOMIC' &&
