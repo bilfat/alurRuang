@@ -119,6 +119,9 @@ export function RecoveryComparisonView({
   const [recoveryReason, setRecoveryReason] = React.useState('');
   const [confirmedImpact, setConfirmedImpact] = React.useState(false);
   const [confirmError, setConfirmError] = React.useState<string | null>(null);
+  const [docRequirementError, setDocRequirementError] = React.useState<
+    string | null
+  >(null);
 
   // Load bookable rooms + hydrate from offer/option params if present
   React.useEffect(() => {
@@ -175,6 +178,7 @@ export function RecoveryComparisonView({
 
     setLoadingPreview(true);
     setPreviewError(null);
+    setDocRequirementError(null);
     try {
       const res = await api.guest.previewRecovery({
         target_room_id: targetRoomId,
@@ -225,6 +229,30 @@ export function RecoveryComparisonView({
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
   }, [isDirty]);
+
+  const missingRequiredReplacements = React.useMemo(() => {
+    if (!preview) return [];
+    const required: Array<{ kind: string; label: string }> = [];
+    const seen = new Set<string>();
+
+    for (const doc of preview.document_impacts) {
+      if (doc.impact === 'REPLACE' && doc.kind !== 'bukti_acc_ditmawa') {
+        if (!replacements[doc.kind] && !seen.has(doc.kind)) {
+          seen.add(doc.kind);
+          required.push({ kind: doc.kind, label: doc.label });
+        }
+      }
+    }
+
+    for (const missing of preview.missing_required_documents) {
+      if (!replacements[missing.kind] && !seen.has(missing.kind)) {
+        seen.add(missing.kind);
+        required.push({ kind: missing.kind, label: missing.label });
+      }
+    }
+
+    return required;
+  }, [preview, replacements]);
 
   if (!canRecover) {
     return (
@@ -287,6 +315,7 @@ export function RecoveryComparisonView({
             filename: uploaded.filename,
           },
         }));
+        setDocRequirementError(null);
         toast({
           tone: 'info',
           title: 'Berkas pengganti siap diterapkan',
@@ -305,6 +334,16 @@ export function RecoveryComparisonView({
 
   const handleOpenApplyModal = () => {
     if (!preview || !preview.feasible) return;
+
+    if (missingRequiredReplacements.length > 0) {
+      const names = missingRequiredReplacements.map((r) => r.label).join(', ');
+      setDocRequirementError(
+        `Unggah dokumen pengganti wajib terlebih dahulu sebelum menerapkan perubahan: ${names}.`,
+      );
+      return;
+    }
+    setDocRequirementError(null);
+
     if (!confirmedImpact) {
       setConfirmError(
         'Centang pernyataan pemahaman dampak perubahan terlebih dahulu.',
@@ -736,6 +775,20 @@ export function RecoveryComparisonView({
 
           {/* Confirmation & Apply Bar */}
           <Card padding="lg" elevated className="space-y-4">
+            {docRequirementError ? (
+              <AlertBanner
+                tone="danger"
+                title="Dokumen pengganti wajib belum lengkap"
+                description={docRequirementError}
+              />
+            ) : missingRequiredReplacements.length > 0 ? (
+              <AlertBanner
+                tone="warning"
+                title="Dokumen wajib perlu diunggah sebelum menerapkan perubahan"
+                description={`Lengkapi unggahan pengganti untuk: ${missingRequiredReplacements.map((r) => r.label).join(', ')}.`}
+              />
+            ) : null}
+
             <Textarea
               label="Alasan perubahan jadwal atau ruangan (Opsional)"
               value={recoveryReason}

@@ -82,6 +82,7 @@ export function SubmitBuildingView({
   const [slotEntries, setSlotEntries] = React.useState<
     PublicAvailabilityEntry[]
   >([]);
+  const [roomBufferMinutes, setRoomBufferMinutes] = React.useState(0);
   const [slotError, setSlotError] = React.useState<string | null>(null);
   const [extraUploads, setExtraUploads] = React.useState<ExtraBuildingUpload[]>(
     [],
@@ -113,11 +114,16 @@ export function SubmitBuildingView({
     setCheckingSlot(true);
     setSlotError(null);
     try {
-      const res = await api.public.getAvailability({
-        room_id: app.room_id,
-        date_from: toWibIso(parts.date, '00:00'),
-        date_to: toWibIso(parts.date, '23:59'),
-      });
+      const [res, facRes] = await Promise.all([
+        api.public.getAvailability({
+          room_id: app.room_id,
+          date_from: toWibIso(parts.date, '00:00'),
+          date_to: toWibIso(parts.date, '23:59'),
+        }),
+        api.public.listFacilities({ page: 1, page_size: 50 }),
+      ]);
+      const matchedRoom = facRes.items.find((f) => f.id === app.room_id);
+      setRoomBufferMinutes(matchedRoom?.policy.buffer_minutes ?? 0);
       setSlotEntries(res.entries);
     } catch (err: unknown) {
       setSlotError(
@@ -162,14 +168,28 @@ export function SubmitBuildingView({
   const fixedConflict = slotEntries.find(
     (entry) =>
       (entry.state === 'CONFIRMED' || entry.state === 'BLOCKED') &&
-      intervalsOverlap(app.start_iso, app.end_iso, entry.start_iso, entry.end_iso, 0),
+      intervalsOverlap(
+        app.start_iso,
+        app.end_iso,
+        entry.start_iso,
+        entry.end_iso,
+        roomBufferMinutes,
+      ),
   );
+  const isSlotUnavailable =
+    app.conflict_state === 'SLOT_UNAVAILABLE' || Boolean(fixedConflict);
 
   let pendingCount = 0;
   for (const entry of slotEntries) {
     if (
       entry.state === 'PENDING' &&
-      intervalsOverlap(app.start_iso, app.end_iso, entry.start_iso, entry.end_iso, 0)
+      intervalsOverlap(
+        app.start_iso,
+        app.end_iso,
+        entry.start_iso,
+        entry.end_iso,
+        roomBufferMinutes,
+      )
     ) {
       pendingCount += entry.pending_count;
     }
@@ -239,7 +259,7 @@ export function SubmitBuildingView({
   const hasUploading = extraUploads.some((u) => u.status === 'uploading');
 
   const handleOpenBuildingSubmitModal = () => {
-    if (fixedConflict) {
+    if (isSlotUnavailable) {
       openOverlay('conflict-warning', {
         variant: 'SLOT_UNAVAILABLE',
         roomName: app.room_name,
@@ -362,7 +382,7 @@ export function SubmitBuildingView({
               </Button>
             }
           />
-        ) : fixedConflict ? (
+        ) : isSlotUnavailable ? (
           <AlertBanner
             tone="danger"
             title="Slot ruangan saat ini sudah tidak tersedia"
@@ -523,7 +543,7 @@ export function SubmitBuildingView({
           </Link>
           <Button
             variant="primary"
-            disabled={checkingSlot || hasUploading || Boolean(fixedConflict)}
+            disabled={checkingSlot || hasUploading || isSlotUnavailable}
             leadingIcon={<Send className="h-4 w-4" />}
             onClick={handleOpenBuildingSubmitModal}
           >

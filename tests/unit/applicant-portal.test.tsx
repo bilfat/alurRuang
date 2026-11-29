@@ -9,8 +9,10 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { ClientBootstrap } from '@/components/overlays/ClientBootstrap';
+import { AlternativesListView } from '@/components/applications/AlternativesListView';
 import { GuestAccessGate } from '@/components/applications/GuestAccessGate';
 import { PrivateDetailView } from '@/components/applications/PrivateDetailView';
+import { RecoveryComparisonView } from '@/components/applications/RecoveryComparisonView';
 import { SubmitBuildingView } from '@/components/applications/SubmitBuildingView';
 import { TrackingLookup } from '@/components/applications/TrackingLookup';
 import { TrackingResultsView } from '@/components/applications/TrackingResultsView';
@@ -360,6 +362,240 @@ describe('SubmitBuildingView (P11) — strict guard against faculty and non-ACC 
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /Ajukan ke Pengelola Gedung/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('detects server SLOT_UNAVAILABLE and room buffer_minutes conflicts instead of falsely showing available', async () => {
+    await api.guest.exchangeAccess({
+      access_code: SEED_GUEST_CODES['app-03']!,
+      application_id: 'app-03',
+    });
+    const { data: accApp } = await api.guest.getApplication('app-03');
+
+    // Add a 30-minute buffer to the room and an adjacent confirmed entry right at accApp.end_iso
+    mutateDb((draft) => {
+      const policy = draft.roomPolicies.find((p) => p.room_id === accApp.room_id);
+      if (policy) {
+        policy.inherit_global = false;
+        policy.buffer_minutes = 30;
+      }
+      const endMs = Date.parse(accApp.end_iso);
+      draft.calendarEntries.push({
+        id: 'cal-buffer-test',
+        room_id: accApp.room_id,
+        room_name: accApp.room_name,
+        building_id: accApp.building_id,
+        owner_unit_id: accApp.owner_unit_id,
+        source_type: 'REQUEST',
+        start_iso: new Date(endMs + 10 * 60_000).toISOString(),
+        end_iso: new Date(endMs + 70 * 60_000).toISOString(),
+        status: 'CONFIRMED',
+        title_public: 'Terpesan',
+        version: 1,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      });
+    });
+
+    render(
+      <ClientBootstrap>
+        <SubmitBuildingView application={accApp} onRefresh={async () => {}} />
+      </ClientBootstrap>,
+    );
+
+    expect(
+      await screen.findByText('Slot ruangan saat ini sudah tidak tersedia'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Slot ruangan masih tersedia untuk diteruskan'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Ajukan ke Pengelola Gedung/i }),
+    ).toBeDisabled();
+  });
+});
+
+describe('Fix Round 1 — P09 timeline/CTA priority, P12 self-service validation, and P13 required M25 replacement guard', () => {
+  it('sorts P09 timeline chronologically and promotes Lihat Alternatif to btn-primary on SLOT_UNAVAILABLE', async () => {
+    await api.guest.exchangeAccess({
+      access_code: SEED_GUEST_CODES['app-05']!,
+      application_id: 'app-05',
+    });
+    const { data: confirmedApp } = await api.guest.getApplication('app-05');
+
+    // Ensure explicit chronological timestamps across created -> letter ACC -> submit building -> booking confirmed
+    const orderedApp = {
+      ...confirmedApp,
+      created_at: '2026-11-20T01:00:00.000Z',
+      submitted_to_building_at: '2026-11-20T05:00:00.000Z',
+      decisions: [
+        {
+          id: 'dec-b-confirm',
+          application_id: confirmedApp.id,
+          revision_id: confirmedApp.active_revision_id,
+          stage: 'BOOKING' as const,
+          action: 'CONFIRM',
+          result: 'CONFIRMED',
+          reason_public: 'Jadwal ruangan dikonfirmasi.',
+          actor_label: 'Pengelola Gedung',
+          actor_role: 'LOGAS' as const,
+          timestamp: '2026-11-20T08:00:00.000Z',
+        },
+        {
+          id: 'dec-l-approve',
+          application_id: confirmedApp.id,
+          revision_id: confirmedApp.active_revision_id,
+          stage: 'LETTER' as const,
+          action: 'APPROVE',
+          result: 'APPROVED',
+          reason_public: 'Surat disetujui.',
+          actor_label: 'Admin Ditmawa',
+          actor_role: 'DITMAWA' as const,
+          timestamp: '2026-11-20T03:00:00.000Z',
+        },
+      ],
+    };
+
+    const { unmount } = render(
+      <ClientBootstrap>
+        <PrivateDetailView application={orderedApp} onRefresh={async () => {}} />
+      </ClientBootstrap>,
+    );
+
+    const timeline = screen.getByRole('list', { name: 'Riwayat tahapan' });
+    const textOrder = timeline.textContent ?? '';
+    const idxCreated = textOrder.indexOf('Pengajuan diterima sistem');
+    const idxLetter = textOrder.indexOf('Surat disetujui Ditmawa');
+    const idxSubmitted = textOrder.indexOf('Diteruskan ke pengelola gedung');
+    const idxConfirmed = textOrder.indexOf(
+      'Booking dikonfirmasi pengelola gedung',
+    );
+    expect(idxCreated).toBeGreaterThanOrEqual(0);
+    expect(idxLetter).toBeGreaterThan(idxCreated);
+    expect(idxSubmitted).toBeGreaterThan(idxLetter);
+    expect(idxConfirmed).toBeGreaterThan(idxSubmitted);
+
+    unmount();
+
+    // SLOT_UNAVAILABLE (Priority 5) must beat SUBMIT_TO_BUILDING (Priority 7)
+    await api.guest.exchangeAccess({
+      access_code: SEED_GUEST_CODES['app-03']!,
+      application_id: 'app-03',
+    });
+    const { data: accApp } = await api.guest.getApplication('app-03');
+    const conflictedAccApp = {
+      ...accApp,
+      conflict_state: 'SLOT_UNAVAILABLE' as const,
+      allowed_actions: [
+        'VIEW_PROOF' as const,
+        'SUBMIT_TO_BUILDING' as const,
+        'RECOVER_APPLICATION' as const,
+      ],
+    };
+
+    render(
+      <ClientBootstrap>
+        <PrivateDetailView
+          application={conflictedAccApp}
+          onRefresh={async () => {}}
+        />
+      </ClientBootstrap>,
+    );
+
+    const altLink = screen.getByRole('link', { name: /Lihat Alternatif/i });
+    const submitBldLink = screen.getByRole('link', {
+      name: /Ajukan ke Pengelola Gedung/i,
+    });
+    expect(altLink.className).toContain('btn-primary');
+    expect(submitBldLink.className).toContain('btn-secondary');
+  });
+
+  it('blocks opening M19 on P13 when required REPLACE documents have not been uploaded', async () => {
+    // Pick a seeded active faculty room and align app-03 participant_count & amenities so recovery is feasible
+    const db = getDbSnapshot();
+    const facultyRoom = db.rooms.find(
+      (r) => r.facility_type === 'FACULTY' && r.is_active && r.is_bookable,
+    )!;
+    expect(facultyRoom).toBeDefined();
+
+    mutateDb((draft) => {
+      const target = draft.applications.find((a) => a.id === 'app-03');
+      if (target) {
+        target.participant_count = Math.min(20, facultyRoom.capacity);
+        target.required_amenities = facultyRoom.amenities.slice(0, 1);
+      }
+    });
+
+    await api.guest.exchangeAccess({
+      access_code: SEED_GUEST_CODES['app-03']!,
+      application_id: 'app-03',
+    });
+    const { data: publicAccApp } = await api.guest.getApplication('app-03');
+
+    render(
+      <ClientBootstrap>
+        <RecoveryComparisonView
+          application={publicAccApp}
+          onRefresh={async () => {}}
+        />
+      </ClientBootstrap>,
+    );
+
+    // Switch target room to a faculty room -> cross-unit reroute marks surat_permohonan as REPLACE
+    const roomSelect = await screen.findByLabelText(/Ruangan Usulan/i);
+    await waitFor(() => {
+      expect(roomSelect.querySelector(`option[value="${facultyRoom.id}"]`)).not.toBeNull();
+    });
+    fireEvent.change(roomSelect, { target: { value: facultyRoom.id } });
+
+    expect(
+      await screen.findByText(/Dokumen wajib perlu diunggah sebelum menerapkan perubahan/i),
+    ).toBeInTheDocument();
+
+    // Check mandatory checkbox and click Terapkan Perubahan without uploading replacement
+    fireEvent.click(
+      screen.getByRole('checkbox', {
+        name: /Saya memahami perubahan ini dapat memerlukan persetujuan ulang/i,
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: /Terapkan Perubahan/i }),
+    );
+
+    expect(
+      await screen.findByText('Dokumen pengganti wajib belum lengkap'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Terapkan perubahan pemulihan' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('rejects past dates in P12 self-service alternative search', async () => {
+    await api.guest.exchangeAccess({
+      access_code: SEED_GUEST_CODES['app-03']!,
+      application_id: 'app-03',
+    });
+    const { data: accApp } = await api.guest.getApplication('app-03');
+
+    render(
+      <ClientBootstrap>
+        <AlternativesListView
+          application={accApp}
+          onRefresh={async () => {}}
+        />
+      </ClientBootstrap>,
+    );
+
+    const dateInput = await screen.findByLabelText(/Tanggal/i);
+    fireEvent.change(dateInput, { target: { value: '2020-01-01' } });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Cari Alternatif Tersedia/i }),
+    );
+
+    expect(
+      await screen.findByText(
+        'Waktu mulai alternatif tidak boleh berada di masa lalu.',
+      ),
     ).toBeInTheDocument();
   });
 });

@@ -149,11 +149,27 @@ export function AlternativesListView({
       return;
     }
 
+    const targetStartIso = toWibIso(searchDate, searchStart);
+    const targetEndIso = toWibIso(searchDate, searchEnd);
+    const startMs = Date.parse(targetStartIso);
+    const endMs = Date.parse(targetEndIso);
+
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs >= endMs) {
+      setSelfError('Rentang waktu WIB yang dipilih tidak valid.');
+      return;
+    }
+
+    if (startMs <= Date.now()) {
+      setSelfError('Waktu mulai alternatif tidak boleh berada di masa lalu.');
+      return;
+    }
+
+    const durationHours = (endMs - startMs) / (60 * 60 * 1000);
+    const dow = new Date(`${searchDate}T12:00:00+07:00`).getUTCDay();
+
     setSelfError(null);
     setSearchingSelf(true);
     try {
-      const targetStartIso = toWibIso(searchDate, searchStart);
-      const targetEndIso = toWibIso(searchDate, searchEnd);
       const [facRes, availRes] = await Promise.all([
         api.public.listFacilities({
           min_capacity: app.participant_count,
@@ -170,6 +186,21 @@ export function AlternativesListView({
       const candidates: SelfServiceCandidate[] = [];
       for (const room of facRes.items) {
         if (!room.policy.allowed_applicant_categories.includes(app.applicant.category)) {
+          continue;
+        }
+        // Validate max duration and opening hours per room policy
+        if (durationHours > room.policy.max_duration_hours) {
+          continue;
+        }
+        const openingWindow = room.policy.opening_hours.find(
+          (w) => w.day_of_week === dow,
+        );
+        if (
+          !openingWindow ||
+          !openingWindow.is_open ||
+          searchStart < openingWindow.open_time ||
+          searchEnd > openingWindow.close_time
+        ) {
           continue;
         }
         // Skip identical room + identical slot

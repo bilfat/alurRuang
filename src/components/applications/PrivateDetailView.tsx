@@ -61,44 +61,54 @@ export interface PrivateDetailViewProps {
 }
 
 function buildTimelineItems(app: Application): TimelineItem[] {
-  const items: TimelineItem[] = [];
+  const historical: Array<{
+    item: TimelineItem;
+    sortMs: number;
+    tieOrder: number;
+  }> = [];
   const isPublic = app.approval_route === 'PUBLIC_TWO_STAGE';
   const pastEnd = isPastEndTime(app.end_iso);
 
-  items.push({
-    id: `created-${app.id}`,
-    title: 'Pengajuan diterima sistem',
-    timestamp: formatWibDateTime(app.created_at),
-    actor: app.applicant.full_name,
-    description: `Nomor referensi ${app.reference} tercatat pada ${getApprovalRouteLabel(app.approval_route)}.`,
-    state: 'completed',
+  const safeMs = (iso: string) => {
+    const parsed = Date.parse(iso);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+
+  historical.push({
+    sortMs: safeMs(app.created_at),
+    tieOrder: 0,
+    item: {
+      id: `created-${app.id}`,
+      title: 'Pengajuan diterima sistem',
+      timestamp: formatWibDateTime(app.created_at),
+      actor: app.applicant.full_name,
+      description: `Nomor referensi ${app.reference} tercatat pada ${getApprovalRouteLabel(app.approval_route)}.`,
+      state: 'completed',
+    },
   });
 
   // Historical revisions (> 1)
-  const sortedRevisions = [...(app.revisions ?? [])]
-    .filter((r) => r.revision_number > 1)
-    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
-
-  for (const rev of sortedRevisions) {
-    items.push({
-      id: `rev-${rev.id}`,
-      title: `Revisi versi ${rev.revision_number} dikirim`,
-      timestamp: formatWibDateTime(rev.created_at),
-      actor: app.applicant.full_name,
-      description:
-        rev.change_summary ||
-        rev.recovery_reason ||
-        `Pembaruan ruangan ke ${rev.room_name} (${formatWibInterval(rev.start_iso, rev.end_iso)}).`,
-      state: 'completed',
+  for (const rev of app.revisions ?? []) {
+    if (rev.revision_number <= 1) continue;
+    historical.push({
+      sortMs: safeMs(rev.created_at),
+      tieOrder: 1,
+      item: {
+        id: `rev-${rev.id}`,
+        title: `Revisi versi ${rev.revision_number} dikirim`,
+        timestamp: formatWibDateTime(rev.created_at),
+        actor: app.applicant.full_name,
+        description:
+          rev.change_summary ||
+          rev.recovery_reason ||
+          `Pembaruan ruangan ke ${rev.room_name} (${formatWibInterval(rev.start_iso, rev.end_iso)}).`,
+        state: 'completed',
+      },
     });
   }
 
-  // Chronological decisions (sorted oldest -> newest)
-  const sortedDecisions = [...(app.decisions ?? [])].sort(
-    (a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp),
-  );
-
-  for (const dec of sortedDecisions) {
+  // Chronological decisions
+  for (const dec of app.decisions ?? []) {
     let title = 'Pembaruan proses pengajuan';
     let state: TimelineItem['state'] = 'completed';
 
@@ -142,26 +152,40 @@ function buildTimelineItems(app: Application): TimelineItem[] {
       title = 'Pemulihan jadwal / ruangan diterapkan';
     }
 
-    items.push({
-      id: `dec-${dec.id}`,
-      title,
-      timestamp: formatWibDateTime(dec.timestamp),
-      actor: dec.actor_label,
-      description: dec.reason_public || undefined,
-      state,
+    historical.push({
+      sortMs: safeMs(dec.timestamp),
+      tieOrder: 2,
+      item: {
+        id: `dec-${dec.id}`,
+        title,
+        timestamp: formatWibDateTime(dec.timestamp),
+        actor: dec.actor_label,
+        description: dec.reason_public || undefined,
+        state,
+      },
     });
   }
 
   if (app.submitted_to_building_at) {
-    items.push({
-      id: `submit-bld-${app.id}`,
-      title: 'Diteruskan ke pengelola gedung',
-      timestamp: formatWibDateTime(app.submitted_to_building_at),
-      actor: app.applicant.full_name,
-      description: `Pengajuan diteruskan ke ${app.owner_unit_name} untuk pemeriksaan operasional dan konfirmasi jadwal.`,
-      state: 'completed',
+    historical.push({
+      sortMs: safeMs(app.submitted_to_building_at),
+      tieOrder: 3,
+      item: {
+        id: `submit-bld-${app.id}`,
+        title: 'Diteruskan ke pengelola gedung',
+        timestamp: formatWibDateTime(app.submitted_to_building_at),
+        actor: app.applicant.full_name,
+        description: `Pengajuan diteruskan ke ${app.owner_unit_name} untuk pemeriksaan operasional dan konfirmasi jadwal.`,
+        state: 'completed',
+      },
     });
   }
+
+  historical.sort((a, b) =>
+    a.sortMs !== b.sortMs ? a.sortMs - b.sortMs : a.tieOrder - b.tieOrder,
+  );
+
+  const items: TimelineItem[] = historical.map((entry) => entry.item);
 
   // Current active / upcoming milestone indicator
   if (app.request_lifecycle === 'ACTIVE') {
@@ -445,78 +469,103 @@ export function PrivateDetailView({
             </div>
           ) : null}
 
-          {/* Action buttons driven strictly by allowed_actions & priority */}
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            {canSubmitBuilding ? (
-              <Link
-                href={`/pengajuan/${app.id}/ajukan-gedung`}
-                className="btn btn-primary min-h-[44px]"
-              >
-                <Send className="h-4 w-4" aria-hidden="true" />
-                <span>Ajukan ke Pengelola Gedung</span>
-              </Link>
-            ) : null}
+          {/* Action buttons driven strictly by allowed_actions & PRD §4.3 priority */}
+          {(() => {
+            const slotUnavailablePriority =
+              primaryStatus.code === 'SLOT_UNAVAILABLE' &&
+              (hasOpenOffer || canRecover);
+            const alternativesIsPrimary =
+              slotUnavailablePriority ||
+              ((hasOpenOffer || canRecover) && !canSubmitBuilding && !canRevise);
+            const submitBuildingIsPrimary =
+              canSubmitBuilding && !slotUnavailablePriority && !canRevise;
 
-            {canRevise ? (
-              <Link
-                href={`/pengajuan/${app.id}/revisi`}
-                className="btn btn-primary min-h-[44px]"
-              >
-                <FilePenLine className="h-4 w-4" aria-hidden="true" />
-                <span>Perbaiki Pengajuan</span>
-              </Link>
-            ) : null}
+            return (
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                {canRevise ? (
+                  <Link
+                    href={`/pengajuan/${app.id}/revisi`}
+                    className="btn btn-primary min-h-[44px]"
+                  >
+                    <FilePenLine className="h-4 w-4" aria-hidden="true" />
+                    <span>Perbaiki Pengajuan</span>
+                  </Link>
+                ) : null}
 
-            {(hasOpenOffer || canRecover) &&
-            !canSubmitBuilding &&
-            !canRevise ? (
-              <Link
-                href={`/pengajuan/${app.id}/alternatif`}
-                className="btn btn-primary min-h-[44px]"
-              >
-                <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-                <span>
-                  {hasOpenOffer ? 'Lihat Tawaran Alternatif' : 'Lihat Alternatif'}
-                </span>
-              </Link>
-            ) : hasOpenOffer || canRecover ? (
-              <Link
-                href={`/pengajuan/${app.id}/alternatif`}
-                className="btn btn-secondary min-h-[44px]"
-              >
-                <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-                <span>Lihat Alternatif</span>
-              </Link>
-            ) : null}
+                {slotUnavailablePriority ? (
+                  <Link
+                    href={`/pengajuan/${app.id}/alternatif`}
+                    className="btn btn-primary min-h-[44px]"
+                  >
+                    <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {hasOpenOffer
+                        ? 'Lihat Tawaran Alternatif'
+                        : 'Lihat Alternatif'}
+                    </span>
+                  </Link>
+                ) : null}
 
-            {app.booking_status === 'CONFIRMED' ? (
-              <Link
-                href={`/pengajuan/${app.id}/bukti`}
-                className="btn btn-primary min-h-[44px]"
-              >
-                <FileCheck className="h-4 w-4" aria-hidden="true" />
-                <span>Lihat Bukti & Dokumen</span>
-              </Link>
-            ) : (
-              <Link
-                href={`/pengajuan/${app.id}/bukti`}
-                className="btn btn-secondary min-h-[44px]"
-              >
-                <FileText className="h-4 w-4" aria-hidden="true" />
-                <span>Bukti & Dokumen</span>
-              </Link>
-            )}
+                {canSubmitBuilding ? (
+                  <Link
+                    href={`/pengajuan/${app.id}/ajukan-gedung`}
+                    className={[
+                      'btn min-h-[44px]',
+                      submitBuildingIsPrimary ? 'btn-primary' : 'btn-secondary',
+                    ].join(' ')}
+                  >
+                    <Send className="h-4 w-4" aria-hidden="true" />
+                    <span>Ajukan ke Pengelola Gedung</span>
+                  </Link>
+                ) : null}
 
-            {app.request_lifecycle === 'CLOSED' ? (
-              <Link
-                href="/pengajuan/baru"
-                className="btn btn-primary min-h-[44px]"
-              >
-                <span>Buat Pengajuan Baru</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            ) : null}
-          </div>
+                {(hasOpenOffer || canRecover) && !slotUnavailablePriority ? (
+                  <Link
+                    href={`/pengajuan/${app.id}/alternatif`}
+                    className={[
+                      'btn min-h-[44px]',
+                      alternativesIsPrimary ? 'btn-primary' : 'btn-secondary',
+                    ].join(' ')}
+                  >
+                    <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {hasOpenOffer
+                        ? 'Lihat Tawaran Alternatif'
+                        : 'Lihat Alternatif'}
+                    </span>
+                  </Link>
+                ) : null}
+
+                {app.booking_status === 'CONFIRMED' ? (
+                  <Link
+                    href={`/pengajuan/${app.id}/bukti`}
+                    className="btn btn-primary min-h-[44px]"
+                  >
+                    <FileCheck className="h-4 w-4" aria-hidden="true" />
+                    <span>Lihat Bukti & Dokumen</span>
+                  </Link>
+                ) : (
+                  <Link
+                    href={`/pengajuan/${app.id}/bukti`}
+                    className="btn btn-secondary min-h-[44px]"
+                  >
+                    <FileText className="h-4 w-4" aria-hidden="true" />
+                    <span>Bukti & Dokumen</span>
+                  </Link>
+                )}
+
+                {app.request_lifecycle === 'CLOSED' ? (
+                  <Link
+                    href="/pengajuan/baru"
+                    className="btn btn-primary min-h-[44px]"
+                  >
+                    <span>Buat Pengajuan Baru</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                ) : null}
+              </div>
+            );
+          })()}
         </Card>
       </section>
 
