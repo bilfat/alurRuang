@@ -6,7 +6,7 @@
 
 import type * as React from 'react';
 import type { KeyValueItem } from '@/components/ui/cards';
-import type { StatusTone } from '@/types/domain';
+import type { FacilityType, StatusTone } from '@/types/domain';
 
 export type OverlaySize =
   | 'xs'
@@ -178,6 +178,34 @@ export interface MobileNavDrawerProps {
   adminData?: import('@/components/shell/MobileNavDrawer').MobileAdminDrawerData;
 }
 
+export type PublicSlotState =
+  | 'AVAILABLE'
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'BLOCKED'
+  | 'CLOSED'
+  | 'PAST';
+
+export interface PublicSlotModalProps {
+  roomId: string;
+  roomName: string;
+  roomSlug: string;
+  buildingName: string;
+  facilityType: FacilityType;
+  startIso: string;
+  endIso: string;
+  state: PublicSlotState;
+  pendingCount?: number;
+  publicLabel?: string;
+}
+
+export interface FacilityQuickViewModalProps {
+  slug: string;
+  initialDate?: string;
+  initialStartTime?: string;
+  initialEndTime?: string;
+}
+
 export interface CoreOverlayPropsMap {
   'document-viewer': DocumentViewerModalProps;
   'conflict-warning': ConflictWarningModalProps;
@@ -192,6 +220,8 @@ export interface CoreOverlayPropsMap {
   'readonly-reference': ReadonlyReferenceModalProps;
   'policy-diff': PolicyDiffModalProps;
   'mobile-nav': MobileNavDrawerProps;
+  'public-slot': PublicSlotModalProps;
+  'facility-quick-view': FacilityQuickViewModalProps;
 }
 
 export type CoreOverlayType = keyof CoreOverlayPropsMap;

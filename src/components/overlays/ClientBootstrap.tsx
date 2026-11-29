@@ -22,8 +22,10 @@ import { FileReplaceModal } from './modals/FileReplaceModal';
 import { GuestVerifyModal } from './modals/GuestVerifyModal';
 import { LogoutModal } from './modals/LogoutModal';
 import { PolicyDiffModal } from './modals/PolicyDiffModal';
+import { PublicSlotModal } from './modals/PublicSlotModal';
 import { ReadonlyReferenceModal } from './modals/ReadonlyReferenceModal';
 import { StaleConflictModal } from './modals/StaleConflictModal';
+import { FacilityQuickViewModal } from '@/components/facilities/FacilityDetailView';
 
 let coreRegistered = false;
 
@@ -76,6 +78,14 @@ export function registerCoreOverlays(): void {
     size: 'sm',
     resolvePresentation: (props) =>
       props.variant === 'admin' ? 'drawer-left' : 'drawer-right',
+  });
+  registerOverlayRenderer('public-slot', PublicSlotModal, {
+    size: 'md',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('facility-quick-view', FacilityQuickViewModal, {
+    size: 'xl',
+    mobileSheet: true,
   });
 }
 
