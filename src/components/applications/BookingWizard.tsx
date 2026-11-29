@@ -170,7 +170,7 @@ export function BookingWizard() {
     facilityTypeFilter: '',
     buildingId: '',
     roomId: '',
-    dateYmd: getDefaultWibDate(3),
+    dateYmd: '',
     startTime: '09:00',
     endTime: '11:00',
     fullName: '',
@@ -245,6 +245,12 @@ export function BookingWizard() {
   React.useEffect(() => {
     void loadCatalog();
   }, [loadCatalog]);
+
+  React.useEffect(() => {
+    setForm((prev) =>
+      prev.dateYmd ? prev : { ...prev, dateYmd: getDefaultWibDate(3) },
+    );
+  }, []);
 
   // Apply valid query-string prefill (?room=...&date=...&start=...&end=...)
   React.useEffect(() => {

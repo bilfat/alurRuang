@@ -71,14 +71,20 @@ export default function LogasOverviewPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [refreshTick, setRefreshTick] = React.useState(0);
 
-  const nowIso = React.useMemo(() => new Date().toISOString(), []);
+  const [nowIso, setNowIso] = React.useState('');
+  React.useEffect(() => {
+    setNowIso(new Date().toISOString());
+  }, []);
   const todayWibYmd = React.useMemo(
-    () => extractWibDateAndTime(nowIso)?.date ?? '2026-12-01',
+    () => (nowIso ? extractWibDateAndTime(nowIso)?.date ?? '2026-12-01' : ''),
     [nowIso],
   );
   const horizonIso = React.useMemo(
-    () => new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
-    [],
+    () =>
+      nowIso
+        ? new Date(Date.parse(nowIso) + 60 * 24 * 60 * 60 * 1000).toISOString()
+        : '',
+    [nowIso],
   );
 
   React.useEffect(() => {
@@ -93,6 +99,7 @@ export default function LogasOverviewPage() {
   );
 
   const loadDashboard = React.useCallback(async () => {
+    if (!todayWibYmd || !horizonIso) return;
     setError(null);
     try {
       const [stats, pendingRes, todayCalRes, upcomingCalRes] = await Promise.all([
@@ -295,7 +302,8 @@ export default function LogasOverviewPage() {
             Overview LOGAS/ASUS
           </h1>
           <p className="tabular text-[14px] leading-[22px] text-[var(--text-secondary)]">
-            {formatWibDate(nowIso)} · Waktu Indonesia Barat (WIB) · Cakupan:{' '}
+            {nowIso ? formatWibDate(nowIso) : 'Hari ini'} · Waktu Indonesia Barat
+            (WIB) · Cakupan:{' '}
             <strong className="font-semibold text-[var(--text-primary)]">
               {activeBuilding
                 ? `${activeBuilding.name} (${activeBuilding.code})`
@@ -534,7 +542,11 @@ export default function LogasOverviewPage() {
         <div className="min-w-0 space-y-6 xl:col-span-4">
           <SectionCard
             title="Jadwal Hari Ini"
-            description={`Agenda ruangan pada ${formatWibDate(nowIso)} (WIB).`}
+            description={
+              nowIso
+                ? `Agenda ruangan pada ${formatWibDate(nowIso)} (WIB).`
+                : 'Agenda ruangan hari ini (WIB).'
+            }
             action={
               <Link
                 href="/admin/logas/kalender?view=day"

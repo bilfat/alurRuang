@@ -602,7 +602,10 @@ export function FacilityCatalog({
   const selectedBuildingName =
     buildings.find((b) => b.id === filters.buildingId)?.name ??
     filters.buildingId;
-  const todayWib = getTodayWibDate();
+  const [todayWib, setTodayWib] = React.useState('');
+  React.useEffect(() => {
+    setTodayWib(getTodayWibDate());
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -733,7 +736,7 @@ export function FacilityCatalog({
                   dateValue={filters.date}
                   startTimeValue={filters.startTime}
                   endTimeValue={filters.endTime}
-                  minDate={todayWib}
+                  minDate={todayWib || undefined}
                   onDateChange={(val) => updateFilters({ date: val })}
                   onStartTimeChange={(val) => updateFilters({ startTime: val })}
                   onEndTimeChange={(val) => updateFilters({ endTime: val })}
@@ -1056,7 +1059,7 @@ export function FacilityCatalog({
           dateValue={draftFilters.date}
           startTimeValue={draftFilters.startTime}
           endTimeValue={draftFilters.endTime}
-          minDate={todayWib}
+          minDate={todayWib || undefined}
           onDateChange={(date) =>
             setDraftFilters((prev) => ({ ...prev, date }))
           }

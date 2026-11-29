@@ -307,13 +307,26 @@ export function CalendarWorkspace({
     return initialRoomId ?? '';
   });
 
+  const hasExplicitInitialDate =
+    (syncUrl && isValidYmd(searchParams.get('date'))) || isValidYmd(initialDate);
+
   const [anchorDate, setAnchorDate] = React.useState<string>(() => {
     if (syncUrl) {
       const d = searchParams.get('date');
       if (isValidYmd(d)) return d;
     }
-    return isValidYmd(initialDate) ? initialDate : getTodayWibYmd();
+    return isValidYmd(initialDate) ? initialDate : '2026-12-01';
   });
+
+  const [todayYmd, setTodayYmd] = React.useState('');
+
+  React.useEffect(() => {
+    const today = getTodayWibYmd();
+    setTodayYmd(today);
+    if (!hasExplicitInitialDate) {
+      setAnchorDate(today);
+    }
+  }, [hasExplicitInitialDate]);
 
   const [view, setView] = React.useState<CalendarViewType>(() => {
     if (syncUrl) {
@@ -1012,8 +1025,6 @@ export function CalendarWorkspace({
       return true;
     });
   }, [rooms, isPublicMode, draftType, draftBuilding]);
-
-  const todayYmd = getTodayWibYmd();
 
   // Rooms to display in timetable day view when no single room selected:
   // pick selectedRoom, or first room if only 1 exists, else show multi-room agenda/list per day

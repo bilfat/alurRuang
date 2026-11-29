@@ -68,9 +68,12 @@ export default function FacultyOverviewPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [refreshTick, setRefreshTick] = React.useState(0);
 
-  const nowIso = React.useMemo(() => new Date().toISOString(), []);
+  const [nowIso, setNowIso] = React.useState('');
+  React.useEffect(() => {
+    setNowIso(new Date().toISOString());
+  }, []);
   const todayWibYmd = React.useMemo(
-    () => extractWibDateAndTime(nowIso)?.date ?? '2026-12-01',
+    () => (nowIso ? extractWibDateAndTime(nowIso)?.date ?? '2026-12-01' : ''),
     [nowIso],
   );
 
@@ -86,6 +89,7 @@ export default function FacultyOverviewPage() {
   );
 
   const loadDashboard = React.useCallback(async () => {
+    if (!todayWibYmd) return;
     setError(null);
     try {
       const [stats, pendingRes, todayCalRes] = await Promise.all([
@@ -300,7 +304,8 @@ export default function FacultyOverviewPage() {
             Overview Kemahasiswaan Fakultas
           </h1>
           <p className="tabular text-[14px] leading-[22px] text-[var(--text-secondary)]">
-            {formatWibDate(nowIso)} · Waktu Indonesia Barat (WIB) · Cakupan:{' '}
+            {nowIso ? formatWibDate(nowIso) : 'Hari ini'} · Waktu Indonesia Barat
+            (WIB) · Cakupan:{' '}
             <strong className="font-semibold text-[var(--text-primary)]">
               {activeFaculty
                 ? `${activeFaculty.name} (${activeFaculty.code})`
@@ -498,7 +503,11 @@ export default function FacultyOverviewPage() {
         <div className="min-w-0 space-y-6 xl:col-span-4">
           <SectionCard
             title="Jadwal Ruangan Hari Ini"
-            description={`Agenda ruangan fakultas pada ${formatWibDate(nowIso)} (WIB).`}
+            description={
+              nowIso
+                ? `Agenda ruangan fakultas pada ${formatWibDate(nowIso)} (WIB).`
+                : 'Agenda ruangan fakultas hari ini (WIB).'
+            }
             action={
               <Link
                 href="/admin/fakultas/kalender?view=day"

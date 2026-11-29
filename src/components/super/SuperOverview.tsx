@@ -66,7 +66,11 @@ export function SuperOverview() {
   const [error, setError] = React.useState<string | null>(null);
   const [refreshTick, setRefreshTick] = React.useState(0);
 
-  const nowIso = React.useMemo(() => new Date().toISOString(), []);
+  const [nowIso, setNowIso] = React.useState('');
+
+  React.useEffect(() => {
+    setNowIso(new Date().toISOString());
+  }, []);
 
   React.useEffect(() => {
     return subscribeDb(() => {
@@ -183,8 +187,8 @@ export function SuperOverview() {
             Overview Tata Kelola Sistem
           </h1>
           <p className="tabular text-[14px] leading-[22px] text-[var(--text-secondary)]">
-            {formatWibDate(nowIso)} · Waktu Indonesia Barat (WIB) · Akses tata
-            kelola akun, unit, assignment, dan audit tereduksi
+            {nowIso ? formatWibDate(nowIso) : 'Hari ini'} · Waktu Indonesia Barat
+            (WIB) · Akses tata kelola akun, unit, assignment, dan audit tereduksi
           </p>
         </div>
 

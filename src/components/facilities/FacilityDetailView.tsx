@@ -150,6 +150,11 @@ export function FacilityDetailView({
   const [dayEntries, setDayEntries] = React.useState<PublicAvailabilityEntry[]>([]);
   const [availLoading, setAvailLoading] = React.useState(false);
   const [availError, setAvailError] = React.useState<string | null>(null);
+  const [todayWib, setTodayWib] = React.useState('');
+
+  React.useEffect(() => {
+    setTodayWib(getTodayWibDate());
+  }, []);
 
   const onNotFoundRef = React.useRef(onNotFound);
   const onLoadedRef = React.useRef(onFacilityLoaded);
@@ -464,8 +469,6 @@ export function FacilityDetailView({
     router.push(applyHref);
   };
 
-  const todayWib = getTodayWibDate();
-
   return (
     <div className="space-y-6">
       {!embeddedInModal ? (
@@ -683,7 +686,7 @@ export function FacilityDetailView({
                 dateValue={dateValue}
                 startTimeValue={startTime}
                 endTimeValue={endTime}
-                minDate={todayWib}
+                minDate={todayWib || undefined}
                 onDateChange={setDateValue}
                 onStartTimeChange={setStartTime}
                 onEndTimeChange={setEndTime}

@@ -67,9 +67,12 @@ export default function DitmawaOverviewPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [refreshTick, setRefreshTick] = React.useState(0);
 
-  const nowIso = React.useMemo(() => new Date().toISOString(), []);
+  const [nowIso, setNowIso] = React.useState('');
+  React.useEffect(() => {
+    setNowIso(new Date().toISOString());
+  }, []);
   const todayWibYmd = React.useMemo(
-    () => extractWibDateAndTime(nowIso)?.date ?? '2026-12-01',
+    () => (nowIso ? extractWibDateAndTime(nowIso)?.date ?? '2026-12-01' : ''),
     [nowIso],
   );
 
@@ -80,6 +83,7 @@ export default function DitmawaOverviewPage() {
   }, []);
 
   const loadDashboard = React.useCallback(async () => {
+    if (!todayWibYmd) return;
     setError(null);
     try {
       const [stats, pendingRes, histRes, calRes] = await Promise.all([
@@ -258,8 +262,8 @@ export default function DitmawaOverviewPage() {
             Overview Ditmawa
           </h1>
           <p className="tabular text-[14px] leading-[22px] text-[var(--text-secondary)]">
-            {formatWibDate(nowIso)} · Waktu Indonesia Barat (WIB) · Peninjauan
-            surat fasilitas umum
+            {nowIso ? formatWibDate(nowIso) : 'Hari ini'} · Waktu Indonesia Barat
+            (WIB) · Peninjauan surat fasilitas umum
           </p>
         </div>
         <Link
@@ -469,7 +473,11 @@ export default function DitmawaOverviewPage() {
         <div className="min-w-0 space-y-6 xl:col-span-4">
           <SectionCard
             title="Kalender Umum Hari Ini"
-            description={`Agenda fasilitas umum pada ${formatWibDate(nowIso)} (WIB, hanya baca).`}
+            description={
+              nowIso
+                ? `Agenda fasilitas umum pada ${formatWibDate(nowIso)} (WIB, hanya baca).`
+                : 'Agenda fasilitas umum hari ini (WIB, hanya baca).'
+            }
             action={
               <Link
                 href="/admin/ditmawa/kalender"

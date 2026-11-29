@@ -114,9 +114,14 @@ export default function HomePage() {
     });
   }, []);
 
-  const todayYmd = getTodayWibYmd();
+  const [todayYmd, setTodayYmd] = React.useState('');
 
   React.useEffect(() => {
+    setTodayYmd(getTodayWibYmd());
+  }, []);
+
+  React.useEffect(() => {
+    if (!todayYmd) return;
     let cancelled = false;
     setLoading(true);
     setErrorMessage(null);
@@ -294,7 +299,7 @@ export default function HomePage() {
                     <input
                       id="home-search-date"
                       type="date"
-                      min={todayYmd}
+                      min={todayYmd || undefined}
                       value={searchDate}
                       onChange={(e) => setSearchDate(e.target.value)}
                       className="field tabular min-h-[44px] py-2 text-[16px] md:text-[14px]"
@@ -326,8 +331,9 @@ export default function HomePage() {
                     Ketersediaan Hari Ini
                   </h2>
                   <p className="tabular mt-0.5 text-[12px] text-[var(--text-secondary)]">
-                    {formatWibDate(`${todayYmd}T12:00:00+07:00`)} · WIB
-                    (Asia/Jakarta)
+                    {todayYmd
+                      ? `${formatWibDate(`${todayYmd}T12:00:00+07:00`)} · WIB (Asia/Jakarta)`
+                      : 'WIB (Asia/Jakarta)'}
                   </p>
                 </div>
                 <Link
