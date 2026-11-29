@@ -3,7 +3,7 @@
 // Client bootstrap mounted inside root Server Component layout:
 // provides ToastProvider, OverlayProvider, OverlayHost, registers core & domain modals,
 // and installs DevTools QA hooks once on mount.
-// PRD Ref: M01–M10, M13–M18, M20–M25, M27–M28, M30–M33, M38; Design Ref: §4.3, §13
+// PRD Ref: M01–M10, M13–M18, M20–M28, M30–M38; Design Ref: §4.3, §13
 
 import * as React from 'react';
 import { registerQaHooks } from '@/lib/engine/test-hooks';
@@ -13,8 +13,11 @@ import { OverlayHost } from './OverlayHost';
 import { registerOverlayRenderer } from './registry';
 import { ToastProvider } from './ToastContext';
 import { AccessHelpModal } from './modals/AccessHelpModal';
+import { AccountFormModal } from './modals/AccountFormModal';
 import { ApproveFacultyAtomicModal } from './modals/ApproveFacultyAtomicModal';
 import { ApproveLetterModal } from './modals/ApproveLetterModal';
+import { AssignmentModal } from './modals/AssignmentModal';
+import { AuditDetailModal } from './modals/AuditDetailModal';
 import { BuildingSubmitModal } from './modals/BuildingSubmitModal';
 import { CalendarEventDetailModal } from './modals/CalendarEventDetailModal';
 import { CancelRequestModal } from './modals/CancelRequestModal';
@@ -31,6 +34,7 @@ import { FileReplaceModal } from './modals/FileReplaceModal';
 import { GuestVerifyModal } from './modals/GuestVerifyModal';
 import { LogoutModal } from './modals/LogoutModal';
 import { ManualAlternativeModal } from './modals/ManualAlternativeModal';
+import { MasterDataModal } from './modals/MasterDataModal';
 import { MasterFormDrawer } from './modals/MasterFormDrawer';
 import { PolicyDiffModal } from './modals/PolicyDiffModal';
 import { PublicSlotModal } from './modals/PublicSlotModal';
@@ -45,6 +49,7 @@ import { ScheduleBlockModal } from './modals/ScheduleBlockModal';
 import { SendOfferModal } from './modals/SendOfferModal';
 import { StaleConflictModal } from './modals/StaleConflictModal';
 import { SubmitConfirmModal } from './modals/SubmitConfirmModal';
+import { UnitFormModal } from './modals/UnitFormModal';
 import { FacilityQuickViewModal } from '@/components/facilities/FacilityDetailView';
 
 let coreRegistered = false;
@@ -188,6 +193,26 @@ export function registerCoreOverlays(): void {
   });
   registerOverlayRenderer('manual-alternative', ManualAlternativeModal, {
     size: 'md',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('account-form', AccountFormModal, {
+    size: 'lg',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('unit-form', UnitFormModal, {
+    size: 'md',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('assignment-form', AssignmentModal, {
+    size: 'lg',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('master-data-form', MasterDataModal, {
+    size: 'sm',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('audit-detail', AuditDetailModal, {
+    size: 'lg',
     mobileSheet: true,
   });
 }

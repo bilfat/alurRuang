@@ -7,15 +7,21 @@
 import type * as React from 'react';
 import type { KeyValueItem } from '@/components/ui/cards';
 import type {
+  AdminAccount,
   AlternativeOffer,
   Application,
   ApprovalImpactKind,
   ApprovalRoute,
+  AuditLogEntry,
+  Building,
   CalendarEntry,
   DocumentImpactKind,
+  EventCategory,
   FacilityType,
+  GlobalConfig,
   OptimizationJob,
   StatusTone,
+  Unit,
 } from '@/types/domain';
 import type { AdminPendingCalendarItem } from '@/components/calendar/CalendarWorkspace';
 
@@ -580,6 +586,43 @@ export interface ManualAlternativeModalProps {
   onStaleConflict?: () => Promise<void> | void;
 }
 
+export interface AccountFormModalProps {
+  mode: 'create' | 'edit' | 'reset';
+  account?: AdminAccount;
+  units?: Unit[];
+  buildings?: Building[];
+  onSaved?: (account?: AdminAccount) => void | Promise<void>;
+}
+
+export interface UnitFormModalProps {
+  mode: 'create' | 'edit';
+  unit?: Unit & { admin_count?: number; facility_count?: number };
+  existingUnits?: Unit[];
+  onSaved?: (unit?: Unit) => void | Promise<void>;
+}
+
+export interface AssignmentModalProps {
+  account: AdminAccount;
+  units?: Unit[];
+  buildings?: Building[];
+  initialBuildingId?: string;
+  onSaved?: (account?: AdminAccount) => void | Promise<void>;
+}
+
+export interface MasterDataModalProps {
+  kind: 'amenity' | 'event-category';
+  mode: 'create' | 'edit';
+  configVersion: number;
+  existingAmenities?: string[];
+  initialAmenityName?: string;
+  eventCategory?: { code: EventCategory; label: string };
+  onSaved?: (config: GlobalConfig) => void | Promise<void>;
+}
+
+export interface AuditDetailModalProps {
+  entry: AuditLogEntry;
+}
+
 export interface CoreOverlayPropsMap {
   'document-viewer': DocumentViewerModalProps;
   'conflict-warning': ConflictWarningModalProps;
@@ -616,6 +659,11 @@ export interface CoreOverlayPropsMap {
   'send-offer': SendOfferModalProps;
   'run-optimizer': RunOptimizerModalProps;
   'manual-alternative': ManualAlternativeModalProps;
+  'account-form': AccountFormModalProps;
+  'unit-form': UnitFormModalProps;
+  'assignment-form': AssignmentModalProps;
+  'master-data-form': MasterDataModalProps;
+  'audit-detail': AuditDetailModalProps;
 }
 
 export type CoreOverlayType = keyof CoreOverlayPropsMap;
