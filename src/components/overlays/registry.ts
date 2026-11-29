@@ -7,11 +7,14 @@
 import type * as React from 'react';
 import type { KeyValueItem } from '@/components/ui/cards';
 import type {
+  Application,
   ApprovalRoute,
+  CalendarEntry,
   DocumentImpactKind,
   FacilityType,
   StatusTone,
 } from '@/types/domain';
+import type { AdminPendingCalendarItem } from '@/components/calendar/CalendarWorkspace';
 
 export type OverlaySize =
   | 'xs'
@@ -309,6 +312,77 @@ export interface DeclineOfferModalProps {
   onStaleConflict?: () => Promise<void> | void;
 }
 
+export type AdminReviewRoleMode = 'ditmawa' | 'logas' | 'faculty';
+
+export interface ApproveLetterModalProps {
+  applicationId: string;
+  reference: string;
+  eventName: string;
+  roomName: string;
+  buildingName: string;
+  startIso: string;
+  endIso: string;
+  version: number;
+  requiresProofUpload?: boolean;
+  onApproved?: (updated: Application) => void;
+  onStaleConflict?: () => Promise<void> | void;
+}
+
+export interface RequestRevisionModalProps {
+  applicationId: string;
+  reference: string;
+  eventName: string;
+  roleMode: AdminReviewRoleMode;
+  version: number;
+  initialSelectedFields?: string[];
+  onSubmitted?: (updated: Application) => void;
+  onStaleConflict?: () => Promise<void> | void;
+}
+
+export interface RejectApplicationModalProps {
+  applicationId: string;
+  reference: string;
+  eventName: string;
+  roomName: string;
+  startIso: string;
+  endIso: string;
+  roleMode: AdminReviewRoleMode;
+  version: number;
+  onRejected?: (updated: Application) => void;
+  onStaleConflict?: () => Promise<void> | void;
+}
+
+export interface CalendarEventDetailModalProps {
+  roleMode: AdminReviewRoleMode;
+  kind: 'REQUEST' | 'EXTERNAL' | 'BLOCK' | 'PENDING';
+  entry?: CalendarEntry;
+  pendingItem?: AdminPendingCalendarItem;
+  roomName?: string;
+  buildingName?: string;
+  applicationHref?: string;
+  conflictHref?: string;
+  onOpenApplication?: (applicationId: string) => void;
+  onOpenConflict?: (roomId: string, startIso: string) => void;
+  onEditBlock?: (entry: CalendarEntry) => void;
+  onEditExternal?: (entry: CalendarEntry) => void;
+  onDeleteEntry?: (entry: CalendarEntry) => void;
+}
+
+export interface ReissueGuestAccessModalProps {
+  applicationId: string;
+  reference: string;
+  eventName: string;
+  applicantName: string;
+  version: number;
+  onReissued?: (result: {
+    application_id: string;
+    reference: string;
+    guest_access_code: string;
+    version: number;
+  }) => void;
+  onStaleConflict?: () => Promise<void> | void;
+}
+
 export interface CoreOverlayPropsMap {
   'document-viewer': DocumentViewerModalProps;
   'conflict-warning': ConflictWarningModalProps;
@@ -331,6 +405,11 @@ export interface CoreOverlayPropsMap {
   'recovery-apply': RecoveryApplyModalProps;
   'cancel-request': CancelRequestModalProps;
   'decline-offer': DeclineOfferModalProps;
+  'approve-letter': ApproveLetterModalProps;
+  'request-revision': RequestRevisionModalProps;
+  'reject-application': RejectApplicationModalProps;
+  'calendar-event-detail': CalendarEventDetailModalProps;
+  'reissue-guest-access': ReissueGuestAccessModalProps;
 }
 
 export type CoreOverlayType = keyof CoreOverlayPropsMap;

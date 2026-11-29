@@ -1,9 +1,9 @@
 'use client';
 
 // Client bootstrap mounted inside root Server Component layout:
-// provides ToastProvider, OverlayProvider, OverlayHost, registers the 12 core modals + M30,
+// provides ToastProvider, OverlayProvider, OverlayHost, registers core & domain modals,
 // and installs DevTools QA hooks once on mount.
-// PRD Ref: M01, M02, M05, M06, M07, M17, M20, M23, M25, M27, M28, M30, M31; Design Ref: §4.3, §13
+// PRD Ref: M01–M10, M16–M17, M20–M21, M23, M25, M27–M28, M30–M31, M38; Design Ref: §4.3, §13
 
 import * as React from 'react';
 import { registerQaHooks } from '@/lib/engine/test-hooks';
@@ -13,7 +13,9 @@ import { OverlayHost } from './OverlayHost';
 import { registerOverlayRenderer } from './registry';
 import { ToastProvider } from './ToastContext';
 import { AccessHelpModal } from './modals/AccessHelpModal';
+import { ApproveLetterModal } from './modals/ApproveLetterModal';
 import { BuildingSubmitModal } from './modals/BuildingSubmitModal';
+import { CalendarEventDetailModal } from './modals/CalendarEventDetailModal';
 import { CancelRequestModal } from './modals/CancelRequestModal';
 import { ChangePasswordModal } from './modals/ChangePasswordModal';
 import { ConflictWarningModal } from './modals/ConflictWarningModal';
@@ -28,6 +30,9 @@ import { PolicyDiffModal } from './modals/PolicyDiffModal';
 import { PublicSlotModal } from './modals/PublicSlotModal';
 import { ReadonlyReferenceModal } from './modals/ReadonlyReferenceModal';
 import { RecoveryApplyModal } from './modals/RecoveryApplyModal';
+import { ReissueGuestAccessModal } from './modals/ReissueGuestAccessModal';
+import { RejectApplicationModal } from './modals/RejectApplicationModal';
+import { RequestRevisionModal } from './modals/RequestRevisionModal';
 import { RevisionSubmitModal } from './modals/RevisionSubmitModal';
 import { StaleConflictModal } from './modals/StaleConflictModal';
 import { SubmitConfirmModal } from './modals/SubmitConfirmModal';
@@ -115,6 +120,26 @@ export function registerCoreOverlays(): void {
   });
   registerOverlayRenderer('decline-offer', DeclineOfferModal, {
     size: 'sm',
+  });
+  registerOverlayRenderer('approve-letter', ApproveLetterModal, {
+    size: 'lg',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('request-revision', RequestRevisionModal, {
+    size: 'lg',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('reject-application', RejectApplicationModal, {
+    size: 'md',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('calendar-event-detail', CalendarEventDetailModal, {
+    size: 'md',
+    mobileSheet: true,
+  });
+  registerOverlayRenderer('reissue-guest-access', ReissueGuestAccessModal, {
+    size: 'md',
+    mobileSheet: true,
   });
 }
 
