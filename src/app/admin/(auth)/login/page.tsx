@@ -2,26 +2,106 @@
 
 // PRD Ref: A01; Design Ref: §1.2, §2.4, §12.2
 // Admin login page: 45/55 desktop split (geometric brand panel + 420px login card),
-// mobile form-only, generic auth errors, 429 retry display, M06 help, zero demo shortcuts.
+// mobile form-only, generic auth errors, 429 retry display, M06 help, and demo role login buttons.
 
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft,
+  Building2,
   Eye,
   EyeOff,
+  FileCheck2,
+  GraduationCap,
   HelpCircle,
   Lock,
   PanelsTopLeft,
+  ShieldCheck,
 } from 'lucide-react';
 import { api, isApiError } from '@/lib/api';
+import { SEED_CREDENTIALS } from '@/lib/engine/seed';
 import { canAccessRoutePrefix } from '@/lib/ui/permissions';
 import { sanitizeNextPath } from '@/lib/ui/safe-redirect';
 import type { AdminAccount } from '@/types/domain';
 import { AlertBanner, Button, Skeleton, TextInput } from '@/components/ui';
 import { useOverlay } from '@/components/overlays/OverlayContext';
 import { clearIntentionalLogout } from '@/components/shell/AdminSessionContext';
+
+type AdminRoleCode = AdminAccount['role'];
+
+interface DemoRoleOption {
+  key: string;
+  role: AdminRoleCode;
+  label: string;
+  scopeHint: string;
+  email: string;
+  password: string;
+}
+
+const DEMO_ROLE_OPTIONS: readonly DemoRoleOption[] = [
+  {
+    key: 'ditmawa',
+    role: 'DITMAWA',
+    label: 'Ditmawa',
+    scopeHint: 'Peninjau surat umum',
+    email: SEED_CREDENTIALS.ditmawa.email,
+    password: SEED_CREDENTIALS.ditmawa.password,
+  },
+  {
+    key: 'logas-coordinator',
+    role: 'LOGAS',
+    label: 'LOGAS / ASUS',
+    scopeHint: 'Koordinator semua gedung',
+    email: SEED_CREDENTIALS.logasCoordinator.email,
+    password: SEED_CREDENTIALS.logasCoordinator.password,
+  },
+  {
+    key: 'logas-gsg',
+    role: 'LOGAS',
+    label: 'LOGAS (GSG)',
+    scopeHint: 'Pengelola khusus GSG',
+    email: SEED_CREDENTIALS.logasGsg.email,
+    password: SEED_CREDENTIALS.logasGsg.password,
+  },
+  {
+    key: 'faculty-fif',
+    role: 'FACULTY',
+    label: 'Admin Fakultas (FIF)',
+    scopeHint: 'Fakultas Informatika',
+    email: SEED_CREDENTIALS.facultyFif.email,
+    password: SEED_CREDENTIALS.facultyFif.password,
+  },
+  {
+    key: 'faculty-feb',
+    role: 'FACULTY',
+    label: 'Admin Fakultas (FEB)',
+    scopeHint: 'Fakultas Ekonomi & Bisnis',
+    email: SEED_CREDENTIALS.facultyFeb.email,
+    password: SEED_CREDENTIALS.facultyFeb.password,
+  },
+  {
+    key: 'super-admin',
+    role: 'SUPER_ADMIN',
+    label: 'Super Admin',
+    scopeHint: 'Tata kelola & audit',
+    email: SEED_CREDENTIALS.superAdmin.email,
+    password: SEED_CREDENTIALS.superAdmin.password,
+  },
+];
+
+function renderDemoRoleIcon(role: AdminRoleCode) {
+  switch (role) {
+    case 'DITMAWA':
+      return <FileCheck2 className="h-4 w-4 shrink-0 text-[var(--info-fg)]" aria-hidden="true" />;
+    case 'LOGAS':
+      return <Building2 className="h-4 w-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />;
+    case 'FACULTY':
+      return <GraduationCap className="h-4 w-4 shrink-0 text-[var(--success-fg)]" aria-hidden="true" />;
+    case 'SUPER_ADMIN':
+      return <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--warning-fg)]" aria-hidden="true" />;
+  }
+}
 
 function resolvePostLoginDestination(
   account: AdminAccount,
@@ -62,6 +142,7 @@ function AdminLoginForm() {
   const [password, setPassword] = React.useState('');
   const [showPassword, setShowPassword] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
+  const [activeDemoKey, setActiveDemoKey] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>(
     {},
   );
@@ -91,34 +172,26 @@ function AdminLoginForm() {
     };
   }, [router, safeNext]);
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const cleanEmail = email.trim();
-    const nextFieldErrors: Record<string, string> = {};
-    if (!cleanEmail) {
-      nextFieldErrors.email = 'Alamat email wajib diisi.';
-    }
-    if (!password) {
-      nextFieldErrors.password = 'Kata sandi wajib diisi.';
-    }
-    if (Object.keys(nextFieldErrors).length > 0) {
-      setFieldErrors(nextFieldErrors);
-      return;
-    }
-
+  const executeLogin = async (
+    targetEmail: string,
+    targetPassword: string,
+    demoKey: string | null = null,
+  ) => {
     setFieldErrors({});
     setBannerError(null);
     setSubmitting(true);
+    setActiveDemoKey(demoKey);
 
     try {
       clearIntentionalLogout();
       const res = await api.auth.login({
-        email: cleanEmail,
-        password,
+        email: targetEmail,
+        password: targetPassword,
       });
       router.replace(resolvePostLoginDestination(res.account, safeNext));
     } catch (err: unknown) {
       setSubmitting(false);
+      setActiveDemoKey(null);
       if (isApiError(err)) {
         if (err.field_errors) {
           setFieldErrors(err.field_errors);
@@ -147,6 +220,30 @@ function AdminLoginForm() {
         });
       }
     }
+  };
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const cleanEmail = email.trim();
+    const nextFieldErrors: Record<string, string> = {};
+    if (!cleanEmail) {
+      nextFieldErrors.email = 'Alamat email wajib diisi.';
+    }
+    if (!password) {
+      nextFieldErrors.password = 'Kata sandi wajib diisi.';
+    }
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      return;
+    }
+
+    await executeLogin(cleanEmail, password, null);
+  };
+
+  const handleDemoLogin = async (option: DemoRoleOption) => {
+    setEmail(option.email);
+    setPassword(option.password);
+    await executeLogin(option.email, option.password, option.key);
   };
 
   if (checkingSession) {
@@ -378,13 +475,54 @@ function AdminLoginForm() {
                 variant="primary"
                 size="lg"
                 fullWidth
-                pending={submitting}
+                pending={submitting && activeDemoKey === null}
+                disabled={submitting}
                 pendingLabel="Memeriksa akun…"
               >
                 Masuk
               </Button>
             </div>
           </form>
+
+          <section
+            aria-label="Login demo semua role"
+            className="space-y-2.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-3.5"
+          >
+            <div className="space-y-0.5">
+              <p className="text-[13px] leading-[18px] font-semibold text-[var(--text-primary)]">
+                Login Demo (Semua Role)
+              </p>
+              <p className="text-[12px] leading-[18px] text-[var(--text-secondary)]">
+                Pilih salah satu peran petugas untuk masuk otomatis ke dashboard
+                simulasi.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {DEMO_ROLE_OPTIONS.map((option) => {
+                const isPendingThis =
+                  submitting && activeDemoKey === option.key;
+                return (
+                  <button
+                    key={option.key}
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => void handleDemoLogin(option)}
+                    className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2 text-left transition-colors hover:border-[var(--primary)] hover:bg-[var(--brand-50)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {renderDemoRoleIcon(option.role)}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] leading-[18px] font-semibold text-[var(--text-primary)]">
+                        {isPendingThis ? 'Masuk…' : option.label}
+                      </span>
+                      <span className="block truncate text-[11px] leading-[15px] text-[var(--text-secondary)]">
+                        {option.scopeHint}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
           <div className="border-t border-[var(--border-subtle)] pt-4">
             <button

@@ -26,6 +26,7 @@ import { AdminSessionProvider } from '@/components/shell/AdminSessionContext';
 import { Breadcrumb } from '@/components/ui/navigation';
 import { api } from '@/lib/api';
 import AdminActivationPage from '@/app/admin/(auth)/aktivasi/page';
+import AdminLoginPage from '@/app/admin/(auth)/login/page';
 
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
@@ -501,5 +502,32 @@ describe('Public & Admin shells, MobileFilterDrawer, and A02 hash token strippin
     expect(
       screen.queryByText(/secret-one-time-token-xyz/i),
     ).not.toBeInTheDocument();
+  });
+
+  it('renders demo role login buttons on /admin/login and authenticates on click', async () => {
+    window.history.replaceState(null, '', '/admin/login');
+    render(
+      <ClientBootstrap>
+        <AdminLoginPage />
+      </ClientBootstrap>,
+    );
+
+    const ditmawaBtn = await screen.findByRole('button', {
+      name: /Ditmawa/i,
+    });
+    expect(ditmawaBtn).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /LOGAS \/ ASUS/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /LOGAS \(GSG\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Admin Fakultas \(FIF\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Admin Fakultas \(FEB\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Super Admin/i })).toBeInTheDocument();
+
+    fireEvent.click(ditmawaBtn);
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/admin');
+    });
+    const me = await api.auth.getMe();
+    expect(me.data.role).toBe('DITMAWA');
   });
 });
