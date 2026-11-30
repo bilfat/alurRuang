@@ -979,8 +979,8 @@ export function OptimizerWorkspace({
 
           {/* Job Progress Panel */}
           <SectionCard
-            title="Status Proses Optimasi"
-            description="Menampilkan status proses nyata dari server dan waktu proses berjalan tanpa perkiraan persentase buatan."
+            title="Status Proses Pencarian Alternatif"
+            description="Alternatif dihitung secara otomatis oleh algoritme pencarian lokal berdasarkan kapasitas, perlengkapan wajib, rentang waktu WIB, dan tingkat konflik."
             action={
               activeJob && jobs.length > 1 ? (
                 <span className="tabular text-[12px] font-medium text-[var(--text-secondary)]">
@@ -1043,8 +1043,8 @@ export function OptimizerWorkspace({
                     className="rounded-[var(--radius-md)] border border-[var(--info-border)]/30 bg-[var(--info-bg)] px-3.5 py-2.5 text-[13px] font-medium text-[var(--info-fg)]"
                   >
                     {activeJob.status === 'QUEUED'
-                      ? 'Menunggu antrean solver… Memeriksa pembaruan status dari server.'
-                      : 'Solver sedang mengevaluasi kombinasi ruangan dan slot waktu 30 menit WIB…'}
+                      ? 'Menyiapkan antrean evaluasi jadwal…'
+                      : 'Algoritme pencarian lokal sedang mengevaluasi kombinasi ruangan dan slot waktu 30 menit WIB…'}
                   </div>
                 ) : null}
 

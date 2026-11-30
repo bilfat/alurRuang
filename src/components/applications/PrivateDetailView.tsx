@@ -113,20 +113,20 @@ function buildTimelineItems(app: Application): TimelineItem[] {
     let state: TimelineItem['state'] = 'completed';
 
     if (dec.stage === 'LETTER' && dec.result === 'APPROVED') {
-      title = 'Surat disetujui Ditmawa';
+      title = 'Surat disahkan DKKA/Ditmawa';
     } else if (dec.stage === 'LETTER' && dec.result === 'REVISION_REQUIRED') {
-      title = 'Ditmawa meminta revisi surat';
+      title = 'DKKA/Ditmawa meminta revisi surat';
       state = 'error';
     } else if (dec.stage === 'LETTER' && dec.result === 'REJECTED') {
-      title = 'Surat ditolak Ditmawa';
+      title = 'Surat ditolak DKKA/Ditmawa';
       state = 'error';
     } else if (dec.stage === 'BOOKING' && dec.result === 'CONFIRMED') {
-      title = 'Booking dikonfirmasi pengelola gedung';
+      title = 'Booking dikonfirmasi ASUS/pengelola gedung';
     } else if (dec.stage === 'BOOKING' && dec.result === 'REVISION_REQUIRED') {
-      title = 'Pengelola gedung meminta revisi operasional';
+      title = 'ASUS/pengelola gedung meminta revisi operasional';
       state = 'error';
     } else if (dec.stage === 'BOOKING' && dec.result === 'REJECTED') {
-      title = 'Peminjaman ditolak pengelola gedung';
+      title = 'Peminjaman ditolak ASUS/pengelola gedung';
       state = 'error';
     } else if (dec.stage === 'FACULTY_ATOMIC' && dec.result === 'CONFIRMED') {
       title = 'Surat disetujui dan booking dikonfirmasi Fakultas';
@@ -425,7 +425,7 @@ export function PrivateDetailView({
               </h2>
               <p className="text-[14px] leading-[22px] text-[var(--text-primary)]">
                 {primaryStatus.code === 'LETTER_APPROVED_AWAITING_BUILDING_SUBMIT'
-                  ? 'Surat disetujui. Peminjaman belum dikonfirmasi — lanjutkan pengajuan ke pengelola gedung agar jadwal ruangan dapat diperiksa.'
+                  ? 'Surat telah disahkan. Alokasi ruangan belum dikonfirmasi oleh ASUS. Lanjutkan pengajuan ke pengelola gedung agar jadwal ruangan dapat diperiksa.'
                   : primaryStatus.nextStepHint}
               </p>
             </div>
@@ -574,7 +574,7 @@ export function PrivateDetailView({
         <div className="min-w-0 space-y-6 lg:col-span-8">
           <SectionCard
             title="Riwayat & Tahapan Pengajuan"
-            description="Catatan kronologis versi dan keputusan yang bersifat permanen (WIB)."
+            description="Catatan kronologis versi dan keputusan dalam zona waktu WIB. Waktu tercatat adalah histori pengajuan, bukan aturan otomatis siapa cepat pasti mendapat ruangan."
           >
             <Timeline items={timelineItems} />
           </SectionCard>

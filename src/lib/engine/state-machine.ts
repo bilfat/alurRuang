@@ -11,6 +11,7 @@ import type {
   CalendarEntry,
   ConflictGroup,
   DecisionRecord,
+  FlexibilityPreference,
 } from '@/types/domain';
 import type { AlurRuangDb } from './db';
 import { ApiClientError, generateId } from '@/lib/api/client';
@@ -747,6 +748,18 @@ export function executeAdminDecision(
       decisionStage = 'BOOKING';
 
       if (payload.action === 'CONFIRM') {
+        if (
+          app.approval_route === 'PUBLIC_TWO_STAGE' &&
+          app.letter_approved_revision_id !== app.active_revision_id
+        ) {
+          throw new ApiClientError({
+            status: 409,
+            code: 'REVISION_MISMATCH',
+            message:
+              'Konfirmasi ditolak: revisi pengajuan aktif berbeda dengan revisi surat yang disahkan DKKA/Ditmawa. Diperlukan peninjauan ulang sebelum konfirmasi slot.',
+          });
+        }
+
         if (!payload.checklist_confirmed) {
           throw new ApiClientError({
             status: 422,
@@ -765,6 +778,7 @@ export function executeAdminDecision(
           participant_count: app.participant_count,
           required_amenities: app.required_amenities,
           applicant_category: app.applicant.category,
+          origin_unit_id: app.applicant.origin_unit_id,
           exclude_application_id: app.id,
           skip_lead_time_check: true,
         });
@@ -874,6 +888,7 @@ export function executeAdminDecision(
           participant_count: app.participant_count,
           required_amenities: app.required_amenities,
           applicant_category: app.applicant.category,
+          origin_unit_id: app.applicant.origin_unit_id,
           exclude_application_id: app.id,
           skip_lead_time_check: true,
         });
@@ -985,6 +1000,8 @@ export function executeAdminDecision(
     action: `APPLICATION_${payload.action}`,
     entity_type: 'APPLICATION',
     entity_ref: app.reference,
+    revision_id: app.active_revision_id,
+    revision_number: app.active_revision_number,
     unit_id: app.owner_unit_id,
     unit_name: app.owner_unit_name,
     outcome: 'SUCCESS',
@@ -1209,6 +1226,33 @@ export function executeGuestSubmitToBuilding(
     }
   }
 
+  // Validate required stage-2 building documents configured in room policy
+  const policy = getEffectiveRoomPolicy(db, app.room_id);
+  const requiredStage2Docs = policy.required_documents.filter(
+    (d) => d.stage === 'BUILDING_SUBMIT' && d.required,
+  );
+  const activeKinds = new Set(
+    (app.documents ?? []).filter((d) => d.is_active).map((d) => d.kind),
+  );
+  const missingStage2FieldErrors: Record<string, string> = {};
+  for (const reqDoc of requiredStage2Docs) {
+    if (!activeKinds.has(reqDoc.kind)) {
+      missingStage2FieldErrors[`doc_${reqDoc.kind}`] =
+        `Dokumen wajib "${reqDoc.label}" harus diunggah sebelum diajukan ke pengelola gedung.`;
+    }
+  }
+  if (Object.keys(missingStage2FieldErrors).length > 0) {
+    const firstMsg = Object.values(missingStage2FieldErrors)[0];
+    throw new ApiClientError({
+      status: 422,
+      code: 'VALIDATION_ERROR',
+      message:
+        firstMsg ??
+        'Lengkapi seluruh dokumen wajib pengelola gedung sebelum melanjutkan.',
+      field_errors: missingStage2FieldErrors,
+    });
+  }
+
   const prevVersion = app.version;
   app.booking_status = 'PENDING';
   app.submitted_to_building_at = now;
@@ -1230,6 +1274,8 @@ export function executeGuestSubmitToBuilding(
     action: 'APPLICATION_SUBMIT_TO_BUILDING',
     entity_type: 'APPLICATION',
     entity_ref: app.reference,
+    revision_id: app.active_revision_id,
+    revision_number: app.active_revision_number,
     unit_id: app.owner_unit_id,
     unit_name: app.owner_unit_name,
     outcome: 'SUCCESS',
@@ -1326,6 +1372,7 @@ export function executeGuestRevision(
     participant_count: nextParticipants,
     required_amenities: nextAmenities,
     applicant_category: app.applicant.category,
+    origin_unit_id: app.applicant.origin_unit_id,
     exclude_application_id: app.id,
     skip_lead_time_check: true,
   });
@@ -1476,6 +1523,8 @@ export function executeGuestRevision(
     action: 'APPLICATION_REVISED',
     entity_type: 'APPLICATION',
     entity_ref: app.reference,
+    revision_id: newRevId,
+    revision_number: newRevNumber,
     unit_id: app.owner_unit_id,
     unit_name: app.owner_unit_name,
     outcome: 'SUCCESS',
@@ -1593,6 +1642,8 @@ export function executeGuestCancellation(
         : 'APPLICATION_CANCELLED',
     entity_type: 'APPLICATION',
     entity_ref: app.reference,
+    revision_id: app.active_revision_id,
+    revision_number: app.active_revision_number,
     unit_id: app.owner_unit_id,
     unit_name: app.owner_unit_name,
     outcome: 'SUCCESS',
@@ -1601,6 +1652,134 @@ export function executeGuestCancellation(
       booking_status: { before: prevBooking, after: app.booking_status },
       cancellation_status: { before: prevCancel, after: app.cancellation_status },
       request_lifecycle: { before: 'ACTIVE', after: app.request_lifecycle },
+      version: { before: prevVersion, after: app.version },
+    },
+  });
+
+  return app;
+}
+
+export function executeGuestUpdateFlexibility(
+  db: AlurRuangDb,
+  applicationId: string,
+  payload: {
+    expected_version: number;
+    flexibility: FlexibilityPreference;
+  },
+): Application {
+  const app = db.applications.find((a) => a.id === applicationId);
+  if (!app) {
+    throw new ApiClientError({
+      status: 404,
+      code: 'NOT_FOUND',
+      message: 'Pengajuan tidak ditemukan.',
+    });
+  }
+
+  assertExpectedVersion(app.version, payload.expected_version, 'pengajuan');
+
+  if (app.request_lifecycle !== 'ACTIVE') {
+    throw new ApiClientError({
+      status: 409,
+      code: 'APPLICATION_CLOSED',
+      message: 'Pengajuan yang sudah ditutup tidak dapat diubah preferensinya.',
+    });
+  }
+  if (app.booking_status === 'CONFIRMED') {
+    throw new ApiClientError({
+      status: 409,
+      code: 'BOOKING_CONFIRMED',
+      message: 'Booking terkonfirmasi tidak dapat diubah preferensi fleksibilitasnya.',
+    });
+  }
+
+  const now = new Date().toISOString();
+  if (isPastEndTime(app.end_iso, now)) {
+    throw new ApiClientError({
+      status: 409,
+      code: 'BOOKING_EXPIRED',
+      message: 'Jadwal pengajuan telah berakhir.',
+    });
+  }
+
+  const nextFlex = payload.flexibility;
+  if (nextFlex.time_flexible) {
+    const earliestMs = nextFlex.earliest_start_iso
+      ? Date.parse(nextFlex.earliest_start_iso)
+      : Number.NaN;
+    const latestMs = nextFlex.latest_end_iso
+      ? Date.parse(nextFlex.latest_end_iso)
+      : Number.NaN;
+    if (
+      !Number.isFinite(earliestMs) ||
+      !Number.isFinite(latestMs) ||
+      earliestMs >= latestMs
+    ) {
+      throw new ApiClientError({
+        status: 422,
+        code: 'VALIDATION_ERROR',
+        message: 'Rentang fleksibilitas waktu harus valid (jam akhir setelah jam awal).',
+        field_errors: {
+          flexibility_time: 'Rentang fleksibilitas waktu tidak valid.',
+        },
+      });
+    }
+  }
+
+  const validCandidateIds = nextFlex.room_flexible
+    ? nextFlex.candidate_room_ids.filter((rid) =>
+        db.rooms.some((r) => r.id === rid && r.is_active && r.is_bookable),
+      )
+    : [];
+
+  const sanitizedFlex: FlexibilityPreference = {
+    time_flexible: nextFlex.time_flexible,
+    earliest_start_iso: nextFlex.time_flexible
+      ? (nextFlex.earliest_start_iso ?? null)
+      : null,
+    latest_end_iso: nextFlex.time_flexible
+      ? (nextFlex.latest_end_iso ?? null)
+      : null,
+    room_flexible: nextFlex.room_flexible,
+    candidate_room_ids: validCandidateIds,
+  };
+
+  const prevFlex = app.flexibility;
+  const prevVersion = app.version;
+
+  app.flexibility = sanitizedFlex;
+  app.revisions = (app.revisions ?? []).map((rev) =>
+    rev.id === app.active_revision_id
+      ? { ...rev, flexibility: sanitizedFlex }
+      : rev,
+  );
+  app.version += 1;
+  app.updated_at = now;
+
+  recalculateConflicts(db, now);
+
+  appendAuditLog(db, {
+    actor_id: `guest:${app.reference}`,
+    actor_label: 'Pemohon Terverifikasi',
+    actor_role: 'PUBLIC',
+    action: 'APPLICATION_FLEXIBILITY_UPDATED',
+    entity_type: 'APPLICATION',
+    entity_ref: app.reference,
+    revision_id: app.active_revision_id,
+    revision_number: app.active_revision_number,
+    unit_id: app.owner_unit_id,
+    unit_name: app.owner_unit_name,
+    outcome: 'SUCCESS',
+    reason: 'Pemohon memperbarui preferensi fleksibilitas alternatif jadwal/ruangan.',
+    redacted_diff: {
+      time_flexible: {
+        before: prevFlex.time_flexible,
+        after: sanitizedFlex.time_flexible,
+      },
+      room_flexible: {
+        before: prevFlex.room_flexible,
+        after: sanitizedFlex.room_flexible,
+      },
       version: { before: prevVersion, after: app.version },
     },
   });

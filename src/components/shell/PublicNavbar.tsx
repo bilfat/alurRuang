@@ -8,6 +8,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, PanelsTopLeft } from 'lucide-react';
+import { useStudentSession } from '@/components/auth/StudentSimMenu';
 import { useOverlay } from '@/components/overlays/OverlayContext';
 
 export interface PublicNavItem {
@@ -52,6 +53,8 @@ export const PUBLIC_NAV_ITEMS: PublicNavItem[] = [
 export function PublicNavbar() {
   const pathname = usePathname();
   const { openOverlay } = useOverlay();
+  const { session: studentSession, busy: studentBusy, logout: logoutStudent } =
+    useStudentSession();
   const [scrolled, setScrolled] = React.useState(false);
 
   React.useEffect(() => {
@@ -97,6 +100,10 @@ export function PublicNavbar() {
         >
           {PUBLIC_NAV_ITEMS.map((item) => {
             const active = item.match(pathname);
+            const displayLabel =
+              item.href === '/lacak' && studentSession
+                ? 'Riwayat Pengajuan'
+                : item.label;
             return (
               <Link
                 key={item.href}
@@ -109,20 +116,39 @@ export function PublicNavbar() {
                     : 'font-medium text-[var(--slate-700)] hover:bg-[var(--slate-100)] hover:text-[var(--text-primary)]',
                 ].join(' ')}
               >
-                {item.label}
+                {displayLabel}
               </Link>
             );
           })}
         </nav>
 
         {/* Desktop actions (>= 1200px) */}
-        <div className="hidden items-center gap-2.5 min-[1200px]:flex">
-          <Link
-            href="/admin/login"
-            className="btn btn-ghost min-h-[40px] px-3 py-2 text-[14px] text-[var(--slate-700)]"
-          >
-            Login Petugas
-          </Link>
+        <div className="hidden items-center gap-2 min-[1200px]:flex">
+          {studentSession ? (
+            <div className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--info-border)]/35 bg-[var(--info-bg)] px-2.5 py-1.5 text-[13px] text-[var(--info-fg)]">
+              <Link
+                href="/lacak"
+                className="max-w-[150px] truncate font-semibold text-[var(--info-fg)] no-underline hover:underline"
+              >
+                {studentSession.full_name}
+              </Link>
+              <button
+                type="button"
+                disabled={studentBusy}
+                onClick={() => void logoutStudent()}
+                className="cursor-pointer rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[12px] font-semibold text-[var(--danger-fg)] transition-colors hover:bg-[var(--danger-bg)] disabled:opacity-50"
+              >
+                Keluar
+              </button>
+            </div>
+          ) : (
+            <Link
+              href="/admin/login"
+              className="btn btn-ghost min-h-[40px] px-3.5 py-2 text-[14px] text-[var(--slate-700)]"
+            >
+              Masuk
+            </Link>
+          )}
           <Link
             href="/pengajuan/baru"
             aria-current={isWizardActive ? 'page' : undefined}

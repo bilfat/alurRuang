@@ -43,7 +43,9 @@ import {
   SectionCard,
   Select,
   Skeleton,
+  Switch,
   Textarea,
+  TextInput,
   ToneBadge,
 } from '@/components/ui';
 import { getFacilityTypeLabel } from './applicant-helpers';
@@ -58,9 +60,17 @@ function getImpactBadge(impact: DocumentImpactKind) {
     case 'KEEP':
       return { tone: 'success' as const, icon: 'Check' as const, label: 'Dipertahankan' };
     case 'REVIEW':
-      return { tone: 'warning' as const, icon: 'TriangleAlert' as const, label: 'Perlu ditinjau' };
+      return {
+        tone: 'warning' as const,
+        icon: 'TriangleAlert' as const,
+        label: 'Perlu peninjauan dokumen',
+      };
     case 'REPLACE':
-      return { tone: 'revision' as const, icon: 'FilePenLine' as const, label: 'Perlu diganti' };
+      return {
+        tone: 'revision' as const,
+        icon: 'FilePenLine' as const,
+        label: 'Perlu peninjauan dokumen (unggah baru)',
+      };
   }
 }
 
@@ -126,6 +136,41 @@ export function RecoveryComparisonView({
   const [docRequirementError, setDocRequirementError] = React.useState<
     string | null
   >(null);
+
+  // Flexibility preference editor state (P12 -> P13)
+  const [flexTime, setFlexTime] = React.useState(app.flexibility.time_flexible);
+  const [flexEarliest, setFlexEarliest] = React.useState(
+    (app.flexibility.earliest_start_iso
+      ? extractWibDateAndTime(app.flexibility.earliest_start_iso)?.time
+      : null) ?? '08:00',
+  );
+  const [flexLatest, setFlexLatest] = React.useState(
+    (app.flexibility.latest_end_iso
+      ? extractWibDateAndTime(app.flexibility.latest_end_iso)?.time
+      : null) ?? '17:00',
+  );
+  const [flexRoom, setFlexRoom] = React.useState(app.flexibility.room_flexible);
+  const [flexCandidateIds, setFlexCandidateIds] = React.useState<string[]>(
+    app.flexibility.candidate_room_ids,
+  );
+  const [savingFlex, setSavingFlex] = React.useState(false);
+  const [flexError, setFlexError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    setFlexTime(app.flexibility.time_flexible);
+    setFlexEarliest(
+      (app.flexibility.earliest_start_iso
+        ? extractWibDateAndTime(app.flexibility.earliest_start_iso)?.time
+        : null) ?? '08:00',
+    );
+    setFlexLatest(
+      (app.flexibility.latest_end_iso
+        ? extractWibDateAndTime(app.flexibility.latest_end_iso)?.time
+        : null) ?? '17:00',
+    );
+    setFlexRoom(app.flexibility.room_flexible);
+    setFlexCandidateIds(app.flexibility.candidate_room_ids);
+  }, [app.version, app.flexibility]);
 
   // Load bookable rooms + hydrate from offer/option params if present
   React.useEffect(() => {
@@ -450,6 +495,59 @@ export function RecoveryComparisonView({
     );
   }
 
+  const handleSaveFlexibility = async () => {
+    if (flexTime && (!flexEarliest || !flexLatest || flexEarliest >= flexLatest)) {
+      setFlexError(
+        'Jam paling akhir harus lebih akhir daripada jam paling awal (WIB).',
+      );
+      return;
+    }
+
+    const baseDate = origStart?.date || targetDate;
+    if (flexTime && !baseDate) {
+      setFlexError('Tanggal asal tidak valid untuk menghitung rentang waktu.');
+      return;
+    }
+
+    setFlexError(null);
+    setSavingFlex(true);
+    try {
+      await api.guest.updateFlexibility({
+        expected_version: app.version,
+        flexibility: {
+          time_flexible: flexTime,
+          earliest_start_iso: flexTime ? toWibIso(baseDate, flexEarliest) : null,
+          latest_end_iso: flexTime ? toWibIso(baseDate, flexLatest) : null,
+          room_flexible: flexRoom,
+          candidate_room_ids: flexRoom ? flexCandidateIds : [],
+        },
+      });
+      await onRefresh();
+      toast({
+        tone: 'success',
+        title: 'Preferensi fleksibilitas disimpan',
+        message:
+          'Pengelola kini dapat mempertimbangkan rentang waktu dan ruangan kandidat terbaru saat optimasi.',
+      });
+    } catch (err: unknown) {
+      if (isApiError(err) && err.status === 409 && err.code === 'STALE_VERSION') {
+        openOverlay('stale-conflict', {
+          title: 'Data pengajuan telah berubah',
+          message: err.message,
+          onReload: onRefresh,
+        });
+      } else {
+        setFlexError(
+          isApiError(err) || err instanceof Error
+            ? err.message
+            : 'Gagal menyimpan preferensi fleksibilitas.',
+        );
+      }
+    } finally {
+      setSavingFlex(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-[var(--public-max)] space-y-6 px-4 py-8 md:px-6 md:py-10 min-[1200px]:px-8">
       <Breadcrumb
@@ -694,8 +792,14 @@ export function RecoveryComparisonView({
           {/* Document Impact Checklist */}
           <SectionCard
             title="Dampak pada Dokumen Pengajuan"
-            description="Periksa dokumen mana yang tetap berlaku, perlu ditinjau ulang, atau perlu diganti untuk target baru."
+            description="Persetujuan versi lama tidak dialihkan otomatis. Ketentuan koreksi/paraf ulang atau surat baru menunggu peninjauan petugas DKKA/ASUS."
           >
+            <AlertBanner
+              tone="info"
+              title="Status dokumen: perlu peninjauan dokumen"
+              description={preview.neutral_document_notice}
+              className="mb-4"
+            />
             <div className="space-y-3">
               {preview.document_impacts.map((doc) => {
                 const badge = getImpactBadge(doc.impact);
@@ -854,6 +958,109 @@ export function RecoveryComparisonView({
           </Card>
         </div>
       ) : null}
+
+      {/* Flexibility Preference Editor (P12 -> P13) */}
+      <div id="fleksibilitas">
+        <SectionCard
+          title="Preferensi Fleksibilitas untuk Optimasi"
+          description="Perbarui kelonggaran waktu atau ruangan kandidat tanpa mengubah pengajuan asal maupun mereset surat ACC."
+        >
+          <div className="space-y-4">
+            {flexError ? (
+              <AlertBanner
+                tone="danger"
+                title="Preferensi belum dapat disimpan"
+                description={flexError}
+              />
+            ) : null}
+
+            <Switch
+              label="Bersedia menggeser waktu kegiatan pada hari yang sama"
+              description="Memungkinkan pengelola menawarkan slot jam pengganti di ruangan yang memenuhi syarat."
+              checked={flexTime}
+              onCheckedChange={(checked) => {
+                setFlexTime(checked);
+                setFlexError(null);
+              }}
+              disabled={savingFlex}
+            />
+
+            {flexTime ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <TextInput
+                  label="Jam Paling Awal (WIB)"
+                  type="time"
+                  value={flexEarliest}
+                  onChange={(e) => {
+                    setFlexEarliest(e.target.value);
+                    setFlexError(null);
+                  }}
+                  disabled={savingFlex}
+                />
+                <TextInput
+                  label="Jam Paling Akhir (WIB)"
+                  type="time"
+                  value={flexLatest}
+                  onChange={(e) => {
+                    setFlexLatest(e.target.value);
+                    setFlexError(null);
+                  }}
+                  disabled={savingFlex}
+                />
+              </div>
+            ) : null}
+
+            <Switch
+              label="Bersedia dipindahkan ke ruangan alternatif"
+              description="Pilih ruangan lain dalam jenis fasilitas yang sama yang masih dapat dipertimbangkan."
+              checked={flexRoom}
+              onCheckedChange={(checked) => setFlexRoom(checked)}
+              disabled={savingFlex}
+            />
+
+            {flexRoom ? (
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {facilities
+                  .filter(
+                    (f) =>
+                      f.id !== app.room_id &&
+                      f.facility_type === app.facility_type,
+                  )
+                  .map((room) => {
+                    const checked = flexCandidateIds.includes(room.id);
+                    return (
+                      <Checkbox
+                        key={room.id}
+                        label={`${room.name} (${formatCapacity(room.capacity)})`}
+                        description={room.building.name}
+                        checked={checked}
+                        disabled={savingFlex}
+                        onCheckedChange={(val) => {
+                          setFlexCandidateIds((prev) =>
+                            val === true
+                              ? [...prev, room.id]
+                              : prev.filter((id) => id !== room.id),
+                          );
+                        }}
+                      />
+                    );
+                  })}
+              </div>
+            ) : null}
+
+            <div className="flex justify-end border-t border-[var(--border-subtle)] pt-3">
+              <Button
+                variant="secondary"
+                pending={savingFlex}
+                pendingLabel="Menyimpan preferensi…"
+                onClick={() => void handleSaveFlexibility()}
+              >
+                Simpan Preferensi Fleksibilitas
+              </Button>
+            </div>
+          </div>
+        </SectionCard>
+      </div>
     </div>
   );
 }

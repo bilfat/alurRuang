@@ -1,21 +1,29 @@
 // Admin authentication, single-use activation, password update, and profile endpoints.
 // PRD Ref: A01–A04, M07, M27, §18.2; Design Ref: §5.2
 
-import type { AdminAccount, DetailResponse } from '@/types/domain';
+import type {
+  AdminAccount,
+  DetailResponse,
+  StudentSimProfile,
+} from '@/types/domain';
 import { ApiClientError, generateId, simulateLatency } from './client';
 import { appendAuditLog } from '@/lib/engine/audit';
 import {
   assertRateLimitNotExceeded,
   clearAdminSessionCookie,
+  clearStudentDemoSession,
   generateOpaqueToken,
   hashPassword,
   hashTokenSync,
   invalidateAdminSessions,
   readAdminSessionCookie,
+  readStudentDemoSession,
   recordRateLimitHit,
   requireActiveAdmin,
   resetRateLimitBucket,
   setAdminSessionCookie,
+  STUDENT_DEMO_PROFILES,
+  writeStudentDemoSession,
 } from '@/lib/engine/auth';
 import { getDbSnapshot, mutateDb } from '@/lib/engine/db';
 import { assertExpectedVersion } from '@/lib/engine/state-machine';
@@ -381,5 +389,33 @@ export const authApi = {
         allowed_actions: [],
       };
     });
+  },
+
+  getStudentDemoProfiles(): StudentSimProfile[] {
+    return STUDENT_DEMO_PROFILES;
+  },
+
+  async loginStudentDemo(profileId: string): Promise<StudentSimProfile> {
+    await simulateLatency(40, 80);
+    const match = STUDENT_DEMO_PROFILES.find((p) => p.id === profileId);
+    if (!match) {
+      throw new ApiClientError({
+        status: 404,
+        code: 'NOT_FOUND',
+        message: 'Profil simulasi mahasiswa tidak ditemukan.',
+      });
+    }
+    writeStudentDemoSession(match);
+    return match;
+  },
+
+  async getStudentDemoSession(): Promise<StudentSimProfile | null> {
+    return readStudentDemoSession();
+  },
+
+  async logoutStudentDemo(): Promise<{ ok: true }> {
+    await simulateLatency(30, 60);
+    clearStudentDemoSession();
+    return { ok: true };
   },
 };

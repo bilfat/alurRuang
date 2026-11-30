@@ -81,7 +81,8 @@ const DAY_ORDER: Array<{ dow: OpeningHourWindow['day_of_week']; label: string }>
 const APPLICANT_CATEGORY_LABELS: Record<ApplicantCategory, string> = {
   UKM: 'Unit Kegiatan Mahasiswa (UKM)',
   ORMAWA: 'Organisasi Kemahasiswaan (Ormawa)',
-  MAHASISWA: 'Mahasiswa',
+  MAHASISWA_MANDIRI: 'Mahasiswa Mandiri (Konsultasi ASUS)',
+  MAHASISWA: 'Mahasiswa (Berafiliasi)',
   UNIT_INTERNAL: 'Unit Internal Kampus',
 };
 
@@ -348,7 +349,7 @@ export function FacilityDetailView({
 
     return {
       status: 'AVAILABLE',
-      reason: 'Slot tersedia untuk diajukan.',
+      reason: 'Slot tersedia untuk diajukan (belum terkunci sebelum konfirmasi).',
       pendingCount: 0,
       startIso,
       endIso,
@@ -538,6 +539,13 @@ export function FacilityDetailView({
                           : 'Fasilitas Fakultas'
                       }
                     />
+                    {facility.source_label === 'LOGAS_TERRAS_IMPORT' ? (
+                      <ToneBadge
+                        tone="neutral"
+                        icon="Info"
+                        label="Katalog LOGAS / TERRAS"
+                      />
+                    ) : null}
                     <span className="mono-ref rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--slate-50)] px-2 py-0.5 text-[var(--text-secondary)]">
                       {facility.code}
                     </span>
@@ -634,12 +642,12 @@ export function FacilityDetailView({
                   <div className="rounded-[var(--radius-md)] border border-[var(--info-border)]/30 bg-[var(--info-bg)] p-4">
                     <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--info-fg)]">
                       <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>Tahap 1 · Pemeriksaan Surat (Ditmawa)</span>
+                      <span>Tahap 1 · Pengesahan Surat (DKKA/Ditmawa)</span>
                     </div>
                     <p className="mt-1.5 text-[13px] leading-[20px] text-[var(--text-primary)]">
-                      Ditmawa memeriksa kelengkapan surat permohonan. Status{' '}
-                      <strong>Surat Disetujui (ACC)</strong> belum mengunci
-                      ruangan.
+                      DKKA/Ditmawa memeriksa kelengkapan surat permohonan. Status{' '}
+                      <strong>Surat Disetujui (ACC)</strong> belum menjamin atau
+                      mengunci ruangan.
                     </p>
                   </div>
 
@@ -1041,6 +1049,13 @@ export function FacilityDetailView({
                 >
                   <Calendar className="h-4 w-4" aria-hidden="true" />
                   <span>Lihat Kalender Lengkap</span>
+                </Link>
+
+                <Link
+                  href={`/pengajuan/baru?room=${encodeURIComponent(facility.id)}&jalur=mandiri`}
+                  className="btn btn-ghost min-h-[40px] w-full justify-center text-[13px] text-[var(--text-secondary)]"
+                >
+                  <span>Mahasiswa mandiri tanpa UKM? Konsultasi ASUS</span>
                 </Link>
               </div>
 

@@ -904,6 +904,11 @@ export const superApi = {
         cfg.material_change_resets_letter =
           payload.material_change_resets_letter;
       }
+      if (payload.official_contact_label !== undefined) {
+        cfg.official_contact_label =
+          payload.official_contact_label.trim() ||
+          'Layanan Peminjaman Ruang Kampus (Ditmawa & LOGAS/ASUS)';
+      }
       if (payload.amenities_catalog !== undefined) {
         cfg.amenities_catalog = payload.amenities_catalog;
       }

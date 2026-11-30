@@ -191,6 +191,13 @@ export function AlternativesListView({
         if (!room.policy.allowed_applicant_categories.includes(app.applicant.category)) {
           continue;
         }
+        if (
+          room.facility_type === 'FACULTY' &&
+          !room.policy.allow_cross_faculty &&
+          app.applicant.origin_unit_id !== room.owner_unit_id
+        ) {
+          continue;
+        }
         // Validate max duration and opening hours per room policy
         if (durationHours > room.policy.max_duration_hours) {
           continue;
@@ -366,13 +373,23 @@ export function AlternativesListView({
             title="Belum ada alternatif yang memenuhi kebutuhan"
             description="Pengelola belum mengirimkan penawaran alternatif untuk pengajuan ini. Anda dapat mencari alternatif secara mandiri di bawah atau menghubungi petugas."
             action={
-              <Button
-                variant="secondary"
-                leadingIcon={<HelpCircle className="h-4 w-4" />}
-                onClick={() => openOverlay('access-help', { mode: 'guest' })}
-              >
-                Hubungi Bantuan
-              </Button>
+              <div className="flex flex-wrap justify-center gap-2">
+                {canSelfRecover ? (
+                  <Link
+                    href={`/pengajuan/${app.id}/pemulihan#fleksibilitas`}
+                    className="btn btn-primary min-h-[44px]"
+                  >
+                    Ubah Preferensi Fleksibilitas
+                  </Link>
+                ) : null}
+                <Button
+                  variant="secondary"
+                  leadingIcon={<HelpCircle className="h-4 w-4" />}
+                  onClick={() => openOverlay('access-help', { mode: 'guest' })}
+                >
+                  Hubungi Bantuan
+                </Button>
+              </div>
             }
           />
         ) : (
@@ -560,13 +577,21 @@ export function AlternativesListView({
                   title="Belum ada alternatif yang memenuhi kebutuhan"
                   description="Tidak ditemukan ruangan aktif yang bebas bentrok tetap serta memenuhi kapasitas dan perlengkapan pada jam tersebut. Coba geser waktu atau tanggal lain."
                   action={
-                    <Button
-                      variant="secondary"
-                      leadingIcon={<HelpCircle className="h-4 w-4" />}
-                      onClick={() => openOverlay('access-help', { mode: 'guest' })}
-                    >
-                      Bantuan Akses & Penjadwalan
-                    </Button>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <Link
+                        href={`/pengajuan/${app.id}/pemulihan#fleksibilitas`}
+                        className="btn btn-primary min-h-[44px]"
+                      >
+                        Ubah Preferensi Fleksibilitas
+                      </Link>
+                      <Button
+                        variant="secondary"
+                        leadingIcon={<HelpCircle className="h-4 w-4" />}
+                        onClick={() => openOverlay('access-help', { mode: 'guest' })}
+                      >
+                        Bantuan Akses & Penjadwalan
+                      </Button>
+                    </div>
                   }
                 />
               ) : (

@@ -26,6 +26,10 @@ import type {
 } from './AdminSessionContext';
 import { PUBLIC_NAV_ITEMS } from './PublicNavbar';
 import { ScopeSelector } from './ScopeSelector';
+import {
+  StudentSimMenu,
+  useStudentSession,
+} from '@/components/auth/StudentSimMenu';
 
 export interface MobileAdminDrawerData {
   account: AdminAccount;
@@ -58,6 +62,7 @@ export function MobileNavDrawer({
 }: MobileNavDrawerComponentProps & OverlayInjectedProps) {
   const livePathname = usePathname();
   const router = useRouter();
+  const { session: studentSession } = useStudentSession();
   const currentPath = livePathname || initialPathname || '/';
   const mountedPathRef = React.useRef(currentPath);
 
@@ -82,6 +87,10 @@ export function MobileNavDrawer({
           <nav aria-label="Menu navigasi publik" className="space-y-1.5">
             {PUBLIC_NAV_ITEMS.map((item) => {
               const active = item.match(currentPath);
+              const displayLabel =
+                item.href === '/lacak' && studentSession
+                  ? 'Riwayat Pengajuan'
+                  : item.label;
               return (
                 <Link
                   key={item.href}
@@ -95,7 +104,7 @@ export function MobileNavDrawer({
                       : 'font-medium text-[var(--slate-700)] hover:bg-[var(--slate-100)] hover:text-[var(--text-primary)]',
                   ].join(' ')}
                 >
-                  {item.label}
+                  {displayLabel}
                 </Link>
               );
             })}
@@ -111,14 +120,8 @@ export function MobileNavDrawer({
             </div>
           </nav>
 
-          <div className="border-t border-[var(--border-subtle)] pt-4 pb-[env(safe-area-inset-bottom)]">
-            <Link
-              href="/admin/login"
-              onClick={close}
-              className="flex min-h-[44px] items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface)] px-4 text-[14px] font-semibold text-[var(--slate-700)] no-underline hover:bg-[var(--surface-hover)]"
-            >
-              Login Petugas
-            </Link>
+          <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4 pb-[env(safe-area-inset-bottom)]">
+            <StudentSimMenu loginLabel="Masuk Akun" onNavigate={close} />
           </div>
         </OverlayBody>
       </>

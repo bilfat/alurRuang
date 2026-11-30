@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   TriangleAlert,
 } from 'lucide-react';
+import { api } from '@/lib/api';
 import { AccordionContent } from '@/components/motion/content-transition';
 import { AlertBanner, Breadcrumb, StatusBadge } from '@/components/ui';
 
@@ -78,6 +79,22 @@ export default function GuidePage() {
   const [openFaqId, setOpenFaqId] = React.useState<string | null>(
     GUIDE_FAQS[0]?.id ?? null,
   );
+  const [contactLabel, setContactLabel] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    api.public
+      .getPublicConfig()
+      .then((cfg) => {
+        if (active) setContactLabel(cfg.official_contact_label);
+      })
+      .catch(() => {
+        // Fallback safe
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className="bg-[var(--canvas)]">
@@ -448,16 +465,25 @@ export default function GuidePage() {
                 </li>
                 <li>
                   Hubungi petugas unit yang menangani tahap pengajuan Anda saat
-                  ini: <strong>Ditmawa</strong> (fasilitas umum sebelum tahap
-                  gedung), <strong>LOGAS/ASUS</strong> (fasilitas umum setelah
+                  ini: <strong>DKKA/Ditmawa</strong> (fasilitas umum sebelum tahap
+                  gedung), <strong>ASUS/LOGAS</strong> (fasilitas umum setelah
                   masuk tahap gedung), atau <strong>Admin Fakultas</strong>{' '}
-                  (fasilitas fakultas).
+                  (fasilitas fakultas). Untuk mahasiswa mandiri tanpa organisasi,
+                  hubungi unit pengelola fasilitas/ASUS guna memverifikasi ketentuan
+                  pemohon mandiri.
                 </li>
                 <li>
                   Setelah verifikasi identitas, petugas dapat menerbitkan Kode
                   Akses Privat baru. Kode lama otomatis tidak berlaku lagi.
                 </li>
               </ol>
+              {contactLabel ? (
+                <AlertBanner
+                  tone="info"
+                  title="Layanan Bantuan Terkonfigurasi"
+                  description={`${contactLabel}. Bila tidak memiliki kontak unit spesifik, hubungi pengelola fasilitas terkait.`}
+                />
+              ) : null}
             </section>
 
             {/* Section 9: FAQ */}

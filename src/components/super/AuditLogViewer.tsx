@@ -573,6 +573,9 @@ export function AuditLogViewer() {
                         </p>
                         <p className="m-0 text-[12px] text-[var(--text-secondary)]">
                           {entry.entity_type} · {entry.entity_ref}
+                          {entry.revision_number
+                            ? ` · Versi ${entry.revision_number}`
+                            : ''}
                         </p>
                       </td>
                       <td className="px-3.5 py-3 text-[13px] text-[var(--text-secondary)]">

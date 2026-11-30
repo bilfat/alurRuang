@@ -34,7 +34,7 @@ const PRIVACY_SECTIONS = [
   { id: 'pelacakan-minimal', label: 'Pelacakan Publik Minimal' },
   { id: 'keamanan-kode', label: 'Keamanan Kode Akses Privat' },
   { id: 'akses-dokumen', label: 'Akses Dokumen Terotorisasi' },
-  { id: 'penafian-simulasi', label: 'Penafian Lingkungan Simulasi' },
+  { id: 'ketentuan-layanan', label: 'Ketentuan Penyimpanan & Akses' },
 ] as const;
 
 export default function PrivacyPage() {
@@ -430,25 +430,25 @@ export default function PrivacyPage() {
               </p>
             </section>
 
-            <section id="penafian-simulasi" className="space-y-4 border-t border-[var(--border-subtle)] pt-8">
+            <section id="ketentuan-layanan" className="space-y-4 border-t border-[var(--border-subtle)] pt-8">
               <div className="flex items-center gap-2.5">
                 <Lock className="h-5 w-5 text-[var(--text-secondary)]" aria-hidden="true" />
                 <h2 className="heading-2 text-[var(--text-primary)]">
-                  Penafian Lingkungan Simulasi / Prototipe
+                  Ketentuan Penyimpanan &amp; Keamanan Sesi
                 </h2>
               </div>
 
               <AlertBanner
-                tone="warning"
-                title="Prototipe — Mode Simulasi Lokal"
-                description="AlurRuang versi ini berjalan sebagai prototipe simulasi frontend pada peramban lokal Anda. Seluruh gedung, ruangan, jadwal, dan akun petugas merupakan data sintetis untuk keperluan demonstrasi dan pengujian alur kerja, bukan sistem peminjaman resmi suatu institusi."
+                tone="info"
+                title="Kebijakan Akses Terkendali & Waktu WIB"
+                description="AlurRuang menjaga integritas setiap versi pengajuan serta memisahkan persetujuan administrasi dari konfirmasi alokasi ruangan berdasarkan zona waktu Asia/Jakarta (WIB)."
               />
 
               <p className="text-[15px] leading-[24px] text-[var(--text-secondary)]">
-                Jangan mengunggah dokumen pribadi sensitif, data kependudukan,
-                atau rahasia resmi ke lingkungan simulasi ini. Data simulasi
-                tersimpan secara lokal pada penyimpanan peramban perangkat Anda
-                dan dapat dibersihkan kapan saja melalui pengaturan peramban.
+                Jangan mengunggah dokumen atau keterangan yang tidak berkaitan
+                dengan kegiatan kemahasiswaan maupun operasional kampus. Data
+                sesi dapat dikelola dan dibersihkan melalui pengaturan browser
+                perangkat Anda.
               </p>
             </section>
 

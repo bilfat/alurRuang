@@ -545,3 +545,25 @@
     outline: 2px solid Highlight;
   }
 }
+
+@media print {
+  header,
+  footer,
+  nav,
+  aside,
+  .no-print,
+  .skip-link,
+  [role="tablist"] {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}

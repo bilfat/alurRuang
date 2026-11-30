@@ -235,6 +235,299 @@ export interface SelectOption {
   disabled?: boolean;
 }
 
+export interface SearchableSelectOption extends SelectOption {
+  description?: string;
+  keywords?: string;
+}
+
+export interface SearchableSelectProps {
+  id?: string;
+  label: string;
+  options: SearchableSelectOption[];
+  value: string;
+  onValueChange: (value: string) => void;
+  placeholder?: string;
+  searchPlaceholder?: string;
+  emptyMessage?: string;
+  helperText?: string;
+  error?: string;
+  required?: boolean;
+  disabled?: boolean;
+  containerClassName?: string;
+  className?: string;
+}
+
+export function SearchableSelect({
+  id: providedId,
+  label,
+  options,
+  value,
+  onValueChange,
+  placeholder = 'Pilih salah satu…',
+  searchPlaceholder = 'Ketik untuk mencari…',
+  emptyMessage = 'Tidak ada pilihan yang cocok.',
+  helperText,
+  error,
+  required,
+  disabled,
+  containerClassName,
+  className = '',
+}: SearchableSelectProps) {
+  const autoId = React.useId();
+  const id = providedId ?? autoId;
+  const listboxId = `${id}-listbox`;
+  const searchInputId = `${id}-search`;
+  const describedBy = error
+    ? `${id}-error`
+    : helperText
+      ? `${id}-helper`
+      : undefined;
+
+  const containerRef = React.useRef<HTMLDivElement>(null);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const searchRef = React.useRef<HTMLInputElement>(null);
+
+  const [open, setOpen] = React.useState(false);
+  const [query, setQuery] = React.useState('');
+  const [highlightedIndex, setHighlightedIndex] = React.useState(0);
+
+  const selectedOption = React.useMemo(
+    () => options.find((o) => o.value === value) ?? null,
+    [options, value],
+  );
+
+  const filteredOptions = React.useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter((o) => {
+      const hay = [o.label, o.description ?? '', o.keywords ?? '']
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [options, query]);
+
+  React.useEffect(() => {
+    setHighlightedIndex(0);
+  }, [query, open]);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const focusTimer = window.setTimeout(() => {
+      searchRef.current?.focus();
+    }, 0);
+
+    const onPointerDown = (event: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+        setQuery('');
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
+  }, [open]);
+
+  const selectOption = (opt: SearchableSelectOption) => {
+    if (opt.disabled) return;
+    onValueChange(opt.value);
+    setOpen(false);
+    setQuery('');
+    triggerRef.current?.focus();
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (!open) {
+      if (
+        event.key === 'ArrowDown' ||
+        event.key === 'Enter' ||
+        event.key === ' '
+      ) {
+        event.preventDefault();
+        if (!disabled) setOpen(true);
+      }
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      setOpen(false);
+      setQuery('');
+      triggerRef.current?.focus();
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setHighlightedIndex((i) =>
+        filteredOptions.length === 0 ? 0 : (i + 1) % filteredOptions.length,
+      );
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setHighlightedIndex((i) =>
+        filteredOptions.length === 0
+          ? 0
+          : (i - 1 + filteredOptions.length) % filteredOptions.length,
+      );
+    } else if (event.key === 'Enter') {
+      const target = filteredOptions[highlightedIndex];
+      if (target && !target.disabled) {
+        event.preventDefault();
+        selectOption(target);
+      }
+    }
+  };
+
+  return (
+    <FieldWrapper
+      id={id}
+      label={label}
+      required={required}
+      helperText={helperText}
+      error={error}
+      className={containerClassName}
+    >
+      <div
+        ref={containerRef}
+        className="relative"
+        onKeyDown={handleKeyDown}
+      >
+        <button
+          ref={triggerRef}
+          id={id}
+          type="button"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listboxId}
+          aria-haspopup="listbox"
+          aria-invalid={Boolean(error) || undefined}
+          aria-describedby={describedBy}
+          disabled={disabled}
+          onClick={() => {
+            if (disabled) return;
+            setOpen((prev) => !prev);
+            if (open) setQuery('');
+          }}
+          className={[
+            'field flex w-full cursor-pointer items-center justify-between gap-2 text-left text-[16px] md:text-[14px]',
+            !selectedOption ? 'text-[var(--text-secondary)]' : '',
+            className,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
+          <span className="min-w-0 flex-1 truncate">
+            {selectedOption ? selectedOption.label : placeholder}
+          </span>
+          <ChevronDown
+            className={[
+              'h-4 w-4 shrink-0 text-[var(--text-secondary)] transition-transform',
+              open ? 'rotate-180' : '',
+            ].join(' ')}
+            aria-hidden="true"
+          />
+        </button>
+
+        {open ? (
+          <div className="absolute right-0 left-0 z-[var(--z-dropdown)] mt-1.5 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface)] shadow-[var(--shadow-2)]">
+            <div className="border-b border-[var(--border-subtle)] bg-[var(--slate-50)] p-2">
+              <div className="relative flex items-center">
+                <Search
+                  className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--text-secondary)]"
+                  aria-hidden="true"
+                />
+                <input
+                  ref={searchRef}
+                  id={searchInputId}
+                  type="text"
+                  role="searchbox"
+                  aria-label={`Cari ${label}`}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={searchPlaceholder}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface)] pr-8 pl-8 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-none"
+                />
+                {query ? (
+                  <button
+                    type="button"
+                    aria-label="Hapus pencarian dropdown"
+                    onClick={() => {
+                      setQuery('');
+                      searchRef.current?.focus();
+                    }}
+                    className="absolute right-1.5 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] hover:bg-[var(--slate-100)] hover:text-[var(--text-primary)]"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            <ul
+              id={listboxId}
+              role="listbox"
+              aria-label={label}
+              className="m-0 max-h-[260px] list-none overflow-y-auto p-1.5"
+            >
+              {filteredOptions.length === 0 ? (
+                <li className="px-3 py-4 text-center text-[13px] text-[var(--text-secondary)]">
+                  {emptyMessage}
+                </li>
+              ) : (
+                filteredOptions.map((option, idx) => {
+                  const isSelected = option.value === value;
+                  const isHighlighted = idx === highlightedIndex;
+                  return (
+                    <li
+                      key={option.value}
+                      role="option"
+                      aria-selected={isSelected}
+                      aria-disabled={option.disabled || undefined}
+                      onMouseEnter={() => setHighlightedIndex(idx)}
+                      onClick={() => selectOption(option)}
+                      className={[
+                        'flex min-h-[40px] cursor-pointer items-start justify-between gap-2 rounded-[var(--radius-md)] px-2.5 py-2 text-left transition-colors',
+                        option.disabled
+                          ? 'cursor-not-allowed opacity-50'
+                          : isSelected
+                            ? 'bg-[var(--brand-50)] text-[var(--brand-900)]'
+                            : isHighlighted
+                              ? 'bg-[var(--slate-100)] text-[var(--text-primary)]'
+                              : 'text-[var(--text-primary)]',
+                      ].join(' ')}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] leading-[18px] font-medium">
+                          {option.label}
+                        </span>
+                        {option.description ? (
+                          <span className="block text-[12px] leading-[17px] text-[var(--text-secondary)]">
+                            {option.description}
+                          </span>
+                        ) : null}
+                      </span>
+                      {isSelected ? (
+                        <Check
+                          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+          </div>
+        ) : null}
+      </div>
+    </FieldWrapper>
+  );
+}
+
 export interface SelectProps
   extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'id'> {
   id?: string;

@@ -17,6 +17,7 @@ const config = [
       '.gemini/**',
       '.impeccable/**',
       '.superpowers/**',
+      'hipmi-video/**',
       'next-env.d.ts',
     ],
   },

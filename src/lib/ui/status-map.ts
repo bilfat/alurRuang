@@ -375,7 +375,7 @@ export function resolvePrimaryApplicantStatus(
       icon: 'Clock',
       label: 'Surat sedang diperiksa',
       nextStepHint:
-        'Menunggu hasil pemeriksaan surat. Slot ruangan belum resmi terpesan.',
+        'Menunggu hasil pemeriksaan surat (DKKA/Ditmawa atau Fakultas). Alokasi ruangan belum dikonfirmasi oleh ASUS.',
     };
   }
 
@@ -388,9 +388,9 @@ export function resolvePrimaryApplicantStatus(
       code: 'LETTER_APPROVED_AWAITING_BUILDING_SUBMIT',
       tone: 'info',
       icon: 'FileCheck',
-      label: 'Surat disetujui — belum diajukan ke gedung',
+      label: 'Surat disahkan DKKA — belum diajukan ke ASUS',
       nextStepHint:
-        'Surat disetujui. Peminjaman belum dikonfirmasi — lanjutkan pengajuan ke pengelola gedung.',
+        'Surat telah disahkan. Alokasi ruangan belum dikonfirmasi oleh ASUS. Lanjutkan pengajuan ke pengelola gedung.',
     };
   }
 
@@ -400,9 +400,9 @@ export function resolvePrimaryApplicantStatus(
       code: 'BOOKING_PENDING',
       tone: 'warning',
       icon: 'Clock',
-      label: 'Menunggu konfirmasi peminjaman',
+      label: 'Menunggu konfirmasi ASUS/LOGAS',
       nextStepHint:
-        'Pengajuan telah masuk ke pengelola fasilitas dan menunggu konfirmasi jadwal.',
+        'Pengajuan telah masuk ke pengelola fasilitas (ASUS/LOGAS) dan menunggu konfirmasi alokasi ruangan.',
     };
   }
 

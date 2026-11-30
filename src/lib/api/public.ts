@@ -10,6 +10,7 @@ import type {
   Building,
   CancellationStatus,
   ConflictState,
+  ConsultationInquiry,
   EventCategory,
   FacilityType,
   FlexibilityPreference,
@@ -119,7 +120,7 @@ export const publicApi = {
     assertServiceAvailable();
 
     const page = Math.max(1, params.page ?? 1);
-    const pageSize = Math.min(50, Math.max(1, params.page_size ?? 20));
+    const pageSize = Math.min(250, Math.max(1, params.page_size ?? 20));
 
     if (isEmptyCatalogForced()) {
       return {
@@ -365,6 +366,19 @@ export const publicApi = {
       });
     }
 
+    if (payload.applicant.category === 'MAHASISWA_MANDIRI') {
+      throw new ApiClientError({
+        status: 422,
+        code: 'MAHASISWA_MANDIRI_CONSULTATION_ONLY',
+        message:
+          'Pemohon mahasiswa mandiri tanpa afiliasi organisasi/fakultas belum memiliki hak pengajuan booking otomatis. Hubungi unit pengelola fasilitas/ASUS atau isi formulir permintaan informasi konsultasi.',
+        field_errors: {
+          category:
+            'Kategori mahasiswa mandiri diarahkan ke konsultasi ASUS / permintaan informasi.',
+        },
+      });
+    }
+
     // Validate applicant & event schemas
     const applicantParse = applicantSchema.safeParse(payload.applicant);
     if (!applicantParse.success) {
@@ -439,6 +453,7 @@ export const publicApi = {
         participant_count: payload.participant_count,
         required_amenities: payload.required_amenities,
         applicant_category: payload.applicant.category,
+        origin_unit_id: payload.applicant.origin_unit_id,
       });
 
       if (!validation.feasible || !validation.room) {
@@ -584,6 +599,8 @@ export const publicApi = {
         action: 'APPLICATION_CREATED',
         entity_type: 'APPLICATION',
         entity_ref: newApp.reference,
+        revision_id: revId,
+        revision_number: 1,
         unit_id: newApp.owner_unit_id,
         unit_name: newApp.owner_unit_name,
         outcome: 'SUCCESS',
@@ -694,6 +711,9 @@ export const publicApi = {
     await simulateLatency(50, 90);
     const db = getDbSnapshot();
     const cfg = db.globalConfig;
+    const faculty_units = db.units
+      .filter((u) => u.is_active && u.type === 'FACULTY')
+      .map((u) => ({ id: u.id, code: u.code, name: u.name }));
     return {
       amenities_catalog: cfg.amenities_catalog,
       event_categories: cfg.event_categories,
@@ -703,6 +723,144 @@ export const publicApi = {
       privacy_notice_version: cfg.privacy_notice_version,
       enable_public_tracking_summary: cfg.enable_public_tracking_summary,
       default_offer_expiry_hours: cfg.default_offer_expiry_hours,
+      official_contact_label:
+        cfg.official_contact_label ??
+        'Layanan Peminjaman Ruang Kampus (Ditmawa & LOGAS/ASUS)',
+      faculty_units,
     };
+  },
+
+  async submitConsultationInquiry(payload: {
+    applicant_name: string;
+    identity_number?: string;
+    email: string;
+    phone_number?: string;
+    preferred_room_id?: string;
+    topic: string;
+    notes: string;
+  }): Promise<ConsultationInquiry> {
+    await simulateLatency();
+    assertServiceAvailable();
+
+    const nameClean = payload.applicant_name.trim();
+    const emailClean = payload.email.trim();
+    const topicClean = payload.topic.trim();
+    const notesClean = payload.notes.trim();
+
+    const fieldErrors: Record<string, string> = {};
+    if (nameClean.length < 2) {
+      fieldErrors.applicant_name = 'Nama pemohon minimal 2 karakter.';
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailClean)) {
+      fieldErrors.email = 'Format alamat email tidak valid.';
+    }
+    if (topicClean.length < 3) {
+      fieldErrors.topic = 'Topik konsultasi minimal 3 karakter.';
+    }
+    if (notesClean.length < 10) {
+      fieldErrors.notes = 'Uraikan pertanyaan atau kebutuhan Anda minimal 10 karakter.';
+    }
+
+    if (Object.keys(fieldErrors).length > 0) {
+      throw new ApiClientError({
+        status: 422,
+        code: 'VALIDATION_ERROR',
+        message: 'Formulir permintaan informasi konsultasi belum lengkap.',
+        field_errors: fieldErrors,
+      });
+    }
+
+    return mutateDb((db) => {
+      const room = payload.preferred_room_id
+        ? db.rooms.find((r) => r.id === payload.preferred_room_id)
+        : undefined;
+      const now = new Date().toISOString();
+      const seq = String((db.consultationInquiries?.length ?? 0) + 1).padStart(
+        4,
+        '0',
+      );
+      const inquiry: ConsultationInquiry = {
+        id: generateId('inq'),
+        reference: `INFO-2026-${seq}`,
+        applicant_name: nameClean,
+        ...(payload.identity_number?.trim()
+          ? { identity_number: payload.identity_number.trim() }
+          : {}),
+        email: emailClean,
+        ...(payload.phone_number?.trim()
+          ? { phone_number: payload.phone_number.trim() }
+          : {}),
+        ...(room ? { preferred_room_id: room.id, preferred_room_name: room.name } : {}),
+        topic: topicClean,
+        notes: notesClean,
+        status_label: 'PERMINTAAN_INFORMASI_SIMULASI',
+        created_at: now,
+      };
+
+      db.consultationInquiries = [inquiry, ...(db.consultationInquiries ?? [])];
+      appendAuditLog(db, {
+        actor_id: `mandiri:${inquiry.reference}`,
+        actor_label: nameClean,
+        actor_role: 'PUBLIC',
+        action: 'CONSULTATION_INQUIRY_RECORDED',
+        entity_type: 'CONSULTATION_INQUIRY',
+        entity_ref: inquiry.reference,
+        unit_id: 'unit-logas',
+        unit_name: 'Unit Logistik & Aset (ASUS/LOGAS)',
+        outcome: 'SUCCESS',
+        reason: `Permintaan informasi mahasiswa mandiri dicatat (simulasi): ${topicClean}`,
+      });
+
+      return inquiry;
+    });
+  },
+
+  async listStudentSimApplications(email: string): Promise<
+    Array<{
+      id: string;
+      reference: string;
+      event_name: string;
+      room_name: string;
+      building_name: string;
+      start_iso: string;
+      end_iso: string;
+      letter_status: LetterStatus;
+      booking_status: BookingStatus;
+      conflict_state: ConflictState;
+      active_revision_number: number;
+    }>
+  > {
+    await simulateLatency(40, 80);
+    const emailNorm = email.trim().toLowerCase();
+    if (!emailNorm) return [];
+    const db = getDbSnapshot();
+    return db.applications
+      .filter((a) => a.applicant.email.trim().toLowerCase() === emailNorm)
+      .slice()
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((a) => ({
+        id: a.id,
+        reference: a.reference,
+        event_name: a.event_name,
+        room_name: a.room_name,
+        building_name: a.building_name,
+        start_iso: a.start_iso,
+        end_iso: a.end_iso,
+        letter_status: a.letter_status,
+        booking_status: a.booking_status,
+        conflict_state: a.conflict_state,
+        active_revision_number: a.active_revision_number,
+      }));
+  },
+
+  async listStudentConsultations(email: string): Promise<ConsultationInquiry[]> {
+    await simulateLatency(40, 80);
+    const emailNorm = email.trim().toLowerCase();
+    if (!emailNorm) return [];
+    const db = getDbSnapshot();
+    return (db.consultationInquiries ?? [])
+      .filter((c) => c.email.trim().toLowerCase() === emailNorm)
+      .slice()
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
   },
 };

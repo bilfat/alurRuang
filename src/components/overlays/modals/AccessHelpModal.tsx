@@ -24,6 +24,7 @@ export function AccessHelpModal({
 }: AccessHelpModalProps & OverlayInjectedProps) {
   const [configLoaded, setConfigLoaded] = React.useState(false);
   const [policyVersion, setPolicyVersion] = React.useState<string | null>(null);
+  const [contactLabel, setContactLabel] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let active = true;
@@ -32,6 +33,7 @@ export function AccessHelpModal({
       .then((cfg) => {
         if (!active) return;
         setPolicyVersion(cfg.privacy_notice_version);
+        setContactLabel(cfg.official_contact_label);
       })
       .catch(() => {
         // Non-fatal; fallback copy stays safe
@@ -119,11 +121,15 @@ export function AccessHelpModal({
             title="Saluran dukungan layanan"
             description={
               <div className="space-y-1">
+                {contactLabel ? (
+                  <p className="font-medium text-[var(--text-primary)]">
+                    {contactLabel}
+                  </p>
+                ) : null}
                 <p>
-                  Layanan ini berjalan dalam mode simulasi lokal. Kontak resmi
-                  unit belum dikonfigurasi pada lingkungan ini; verifikasi dan
-                  penerbitan ulang dilakukan langsung melalui petugas berwenang
-                  sesuai prosedur internal.
+                  Verifikasi dan penerbitan ulang kode akses dilakukan langsung
+                  melalui petugas berwenang sesuai prosedur internal unit
+                  pengelola terkait.
                 </p>
                 {policyVersion ? (
                   <p className="text-[12px] font-medium">

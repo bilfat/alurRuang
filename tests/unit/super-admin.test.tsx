@@ -283,10 +283,10 @@ describe('S05 / S06 / M37: Strictly Read-Only Mode Demo & Redacted Audit Log', (
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    clickRadixTab(screen.getByRole('tab', { name: /Mode Demo/i }));
+    clickRadixTab(screen.getByRole('tab', { name: /Status Layanan/i }));
 
     expect(
-      await screen.findByText(/Informasi Lingkungan Simulasi \(Hanya Baca\)/i),
+      await screen.findByText(/Informasi Lingkungan Layanan \(Hanya Baca\)/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/Asia\/Jakarta \(WIB\)/i)).toBeInTheDocument();
 

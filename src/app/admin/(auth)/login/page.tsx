@@ -18,14 +18,18 @@ import {
   Lock,
   PanelsTopLeft,
   ShieldCheck,
+  User,
+  Users,
 } from 'lucide-react';
 import { api, isApiError } from '@/lib/api';
 import { SEED_CREDENTIALS } from '@/lib/engine/seed';
 import { canAccessRoutePrefix } from '@/lib/ui/permissions';
 import { sanitizeNextPath } from '@/lib/ui/safe-redirect';
-import type { AdminAccount } from '@/types/domain';
+import type { AdminAccount, StudentSimProfile } from '@/types/domain';
 import { AlertBanner, Button, Skeleton, TextInput } from '@/components/ui';
 import { useOverlay } from '@/components/overlays/OverlayContext';
+import { useToast } from '@/components/overlays/ToastContext';
+import { STUDENT_SIM_EVENT } from '@/components/auth/StudentSimMenu';
 import { clearIntentionalLogout } from '@/components/shell/AdminSessionContext';
 
 type AdminRoleCode = AdminAccount['role'];
@@ -52,7 +56,7 @@ const DEMO_ROLE_OPTIONS: readonly DemoRoleOption[] = [
     key: 'logas-coordinator',
     role: 'LOGAS',
     label: 'LOGAS / ASUS',
-    scopeHint: 'Koordinator semua gedung',
+    scopeHint: 'Semua gedung kampus',
     email: SEED_CREDENTIALS.logasCoordinator.email,
     password: SEED_CREDENTIALS.logasCoordinator.password,
   },
@@ -129,13 +133,40 @@ function resolvePostLoginDestination(
   return safeNext;
 }
 
+function renderStudentRoleIcon(kind: StudentSimProfile['affiliation_kind']) {
+  switch (kind) {
+    case 'UKM':
+      return <GraduationCap className="h-4 w-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />;
+    case 'ORMAWA':
+      return <Users className="h-4 w-4 shrink-0 text-[var(--success-fg)]" aria-hidden="true" />;
+    case 'MAHASISWA_MANDIRI':
+      return <User className="h-4 w-4 shrink-0 text-[var(--warning-fg)]" aria-hidden="true" />;
+  }
+}
+
+function resolveStudentRoleTitle(kind: StudentSimProfile['affiliation_kind']): string {
+  switch (kind) {
+    case 'UKM':
+      return 'Mahasiswa (UKM)';
+    case 'ORMAWA':
+      return 'Mahasiswa (Ormawa)';
+    case 'MAHASISWA_MANDIRI':
+      return 'Mahasiswa Mandiri';
+  }
+}
+
 function AdminLoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { openOverlay } = useOverlay();
+  const { toast } = useToast();
 
   const rawNext = searchParams.get('next');
   const safeNext = React.useMemo(() => sanitizeNextPath(rawNext), [rawNext]);
+  const studentProfiles = React.useMemo(
+    () => api.auth.getStudentDemoProfiles(),
+    [],
+  );
 
   const [checkingSession, setCheckingSession] = React.useState(true);
   const [email, setEmail] = React.useState('');
@@ -246,6 +277,33 @@ function AdminLoginForm() {
     await executeLogin(option.email, option.password, option.key);
   };
 
+  const handleStudentLogin = async (profile: StudentSimProfile) => {
+    setFieldErrors({});
+    setBannerError(null);
+    setSubmitting(true);
+    setActiveDemoKey(profile.id);
+    try {
+      const next = await api.auth.loginStudentDemo(profile.id);
+      window.dispatchEvent(new CustomEvent(STUDENT_SIM_EVENT));
+      toast({
+        tone: 'info',
+        title: 'Sesi mahasiswa aktif',
+        message: `${next.full_name} · ${next.affiliation_label}.`,
+      });
+      const destination =
+        safeNext && !safeNext.startsWith('/admin') ? safeNext : '/';
+      router.replace(destination);
+    } catch {
+      setSubmitting(false);
+      setActiveDemoKey(null);
+      setBannerError({
+        tone: 'danger',
+        title: 'Gagal masuk akun mahasiswa',
+        detail: 'Silakan coba kembali beberapa saat lagi.',
+      });
+    }
+  };
+
   if (checkingSession) {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center p-6">
@@ -348,8 +406,8 @@ function AdminLoginForm() {
       </aside>
 
       {/* Right login card column */}
-      <div className="flex flex-col items-center justify-center bg-[var(--surface)] px-4 py-10 sm:px-6 lg:px-12">
-        <div className="w-full max-w-[420px] space-y-6">
+      <div className="flex flex-col items-center justify-center bg-[var(--surface)] px-4 py-10 sm:px-6 lg:px-10">
+        <div className="w-full max-w-[480px] space-y-6">
           <div className="space-y-4">
             <Link
               href="/"
@@ -373,11 +431,11 @@ function AdminLoginForm() {
 
             <div className="space-y-1.5">
               <h1 className="page-title text-[var(--text-primary)]">
-                Login Petugas
+                Masuk ke AlurRuang
               </h1>
               <p className="text-[14px] leading-[22px] text-[var(--text-secondary)]">
-                Masuk menggunakan akun petugas yang telah diaktifkan untuk
-                membuka dashboard sesuai kewenangan Anda.
+                Masuk menggunakan akun petugas terdaftar atau pilih akses cepat
+                peran mahasiswa dan pengelola di bawah ini.
               </p>
             </div>
           </div>
@@ -485,42 +543,84 @@ function AdminLoginForm() {
           </form>
 
           <section
-            aria-label="Login demo semua role"
-            className="space-y-2.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-3.5"
+            aria-label="Akses cepat akun"
+            className="space-y-3.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-4"
           >
             <div className="space-y-0.5">
               <p className="text-[13px] leading-[18px] font-semibold text-[var(--text-primary)]">
-                Login Demo (Semua Role)
+                Akses Cepat Akun
               </p>
               <p className="text-[12px] leading-[18px] text-[var(--text-secondary)]">
-                Pilih salah satu peran petugas untuk masuk otomatis ke dashboard
-                simulasi.
+                Pilih peran mahasiswa atau petugas untuk masuk langsung ke
+                portal yang sesuai.
               </p>
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {DEMO_ROLE_OPTIONS.map((option) => {
-                const isPendingThis =
-                  submitting && activeDemoKey === option.key;
-                return (
-                  <button
-                    key={option.key}
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => void handleDemoLogin(option)}
-                    className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2 text-left transition-colors hover:border-[var(--primary)] hover:bg-[var(--brand-50)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {renderDemoRoleIcon(option.role)}
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] leading-[18px] font-semibold text-[var(--text-primary)]">
-                        {isPendingThis ? 'Masuk…' : option.label}
+
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-semibold tracking-[0.04em] text-[var(--text-secondary)] uppercase">
+                Pemohon &amp; Mahasiswa
+              </p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {studentProfiles.map((profile, idx) => {
+                  const isPendingThis =
+                    submitting && activeDemoKey === profile.id;
+                  return (
+                    <button
+                      key={profile.id}
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void handleStudentLogin(profile)}
+                      className={[
+                        'flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2 text-left transition-colors hover:border-[var(--primary)] hover:bg-[var(--brand-50)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-60',
+                        idx === studentProfiles.length - 1 ? 'sm:col-span-2' : '',
+                      ].join(' ')}
+                    >
+                      {renderStudentRoleIcon(profile.affiliation_kind)}
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] leading-[18px] font-semibold text-[var(--text-primary)]">
+                          {isPendingThis
+                            ? 'Masuk…'
+                            : resolveStudentRoleTitle(profile.affiliation_kind)}
+                        </span>
+                        <span className="block text-[11px] leading-[15px] text-[var(--text-secondary)]">
+                          {profile.full_name} · {profile.affiliation_label}
+                        </span>
                       </span>
-                      <span className="block truncate text-[11px] leading-[15px] text-[var(--text-secondary)]">
-                        {option.scopeHint}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
+              <p className="text-[11px] font-semibold tracking-[0.04em] text-[var(--text-secondary)] uppercase">
+                Petugas &amp; Pengelola
+              </p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {DEMO_ROLE_OPTIONS.map((option) => {
+                  const isPendingThis =
+                    submitting && activeDemoKey === option.key;
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void handleDemoLogin(option)}
+                      className="flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2 text-left transition-colors hover:border-[var(--primary)] hover:bg-[var(--brand-50)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {renderDemoRoleIcon(option.role)}
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] leading-[18px] font-semibold text-[var(--text-primary)]">
+                          {isPendingThis ? 'Masuk…' : option.label}
+                        </span>
+                        <span className="block text-[11px] leading-[15px] text-[var(--text-secondary)]">
+                          {option.scopeHint}
+                        </span>
                       </span>
-                    </span>
-                  </button>
-                );
-              })}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </section>
 

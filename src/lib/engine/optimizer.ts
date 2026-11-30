@@ -151,6 +151,16 @@ function generateCandidatesForRequest(
     if (!policy.allowed_applicant_categories.includes(app.applicant.category)) {
       continue;
     }
+    if (
+      room.facility_type === 'FACULTY' &&
+      !policy.allow_cross_faculty &&
+      app.applicant.origin_unit_id !== room.owner_unit_id
+    ) {
+      reasons.add(
+        'Sebagian ruangan kandidat membatasi peminjaman khusus untuk fakultas pemilik.',
+      );
+      continue;
+    }
     policyMatchedRoomCount += 1;
 
     const durationHours = durationMinutes / 60;
@@ -327,6 +337,7 @@ const PRIORITY_WEIGHT_BY_CATEGORY: Record<Application['applicant']['category'], 
   ORMAWA: 3,
   UKM: 2,
   MAHASISWA: 1,
+  MAHASISWA_MANDIRI: 1,
 };
 
 function runDeterministicSolver(

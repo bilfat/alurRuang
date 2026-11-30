@@ -631,7 +631,7 @@ export function AccountFormModal({
                 setFieldErrors((p) => ({ ...p, email: '' }));
               }
             }}
-            placeholder="petugas@simulasi.alurruang.id"
+            placeholder="petugas@kampus.ac.id"
             readOnly={mode === 'edit'}
             disabled={pending || mode === 'edit'}
             error={fieldErrors.email || undefined}

@@ -32,7 +32,7 @@ import {
   intervalsOverlap,
   toWibIso,
 } from '@/lib/ui/date-time';
-import type { Application } from '@/types/domain';
+import type { Application, RequiredDocumentSpec } from '@/types/domain';
 import { useOverlay } from '@/components/overlays/OverlayContext';
 import { useToast } from '@/components/overlays/ToastContext';
 import {
@@ -42,6 +42,7 @@ import {
   Card,
   DocumentCard,
   FileUpload,
+  FormErrorSummary,
   KeyValueList,
   SectionCard,
   StatusBadge,
@@ -59,6 +60,7 @@ interface ExtraBuildingUpload {
   kind: string;
   label: string;
   filename: string;
+  mimeType?: string;
   sizeBytes: number;
   file: File;
   status: 'queued' | 'uploading' | 'success' | 'error';
@@ -88,6 +90,15 @@ export function SubmitBuildingView({
     PublicAvailabilityEntry[]
   >([]);
   const [roomBufferMinutes, setRoomBufferMinutes] = React.useState(0);
+  const [stage2Specs, setStage2Specs] = React.useState<RequiredDocumentSpec[]>(
+    [],
+  );
+  const [stage2UploadsByKind, setStage2UploadsByKind] = React.useState<
+    Record<string, ExtraBuildingUpload>
+  >({});
+  const [stage2Errors, setStage2Errors] = React.useState<
+    Record<string, string>
+  >({});
   const [slotError, setSlotError] = React.useState<string | null>(null);
   const [extraUploads, setExtraUploads] = React.useState<ExtraBuildingUpload[]>(
     [],
@@ -131,6 +142,11 @@ export function SubmitBuildingView({
       ]);
       const matchedRoom = allFacilities.find((f) => f.id === app.room_id);
       setRoomBufferMinutes(matchedRoom?.policy.buffer_minutes ?? 0);
+      setStage2Specs(
+        matchedRoom?.policy.required_documents.filter(
+          (d) => d.stage === 'BUILDING_SUBMIT',
+        ) ?? [],
+      );
       setSlotEntries(res.entries);
     } catch (err: unknown) {
       setSlotError(
@@ -260,12 +276,93 @@ export function SubmitBuildingView({
     }
   };
 
+  const readyStage2Uploads = Object.values(stage2UploadsByKind).filter(
+    (u) => u.status === 'success' && u.uploadId,
+  );
   const readyExtraUploads = extraUploads.filter(
     (u) => u.status === 'success' && u.uploadId,
   );
-  const hasUploading = extraUploads.some((u) => u.status === 'uploading');
+  const allExtraUploads = [...readyStage2Uploads, ...readyExtraUploads];
+  const hasUploading =
+    extraUploads.some((u) => u.status === 'uploading') ||
+    Object.values(stage2UploadsByKind).some((u) => u.status === 'uploading');
+
+  const handleUploadStage2Spec = async (
+    spec: RequiredDocumentSpec,
+    file: File,
+  ) => {
+    const localId = generateId('bld_spec_doc');
+    setStage2Errors((prev) => {
+      const next = { ...prev };
+      delete next[spec.kind];
+      return next;
+    });
+
+    const initial: ExtraBuildingUpload = {
+      localId,
+      uploadId: null,
+      kind: spec.kind,
+      label: spec.label,
+      filename: file.name,
+      mimeType: file.type || 'application/pdf',
+      sizeBytes: file.size,
+      file,
+      status: 'uploading',
+      progress: 45,
+    };
+    setStage2UploadsByKind((prev) => ({ ...prev, [spec.kind]: initial }));
+
+    try {
+      const uploaded = await api.public.uploadTemporaryFile(file, {
+        kind: spec.kind,
+        label: spec.label,
+        filename: file.name,
+        mime_type: file.type || 'application/pdf',
+      });
+      setStage2UploadsByKind((prev) => ({
+        ...prev,
+        [spec.kind]: {
+          ...initial,
+          uploadId: uploaded.upload_id,
+          status: 'success',
+          progress: 100,
+        },
+      }));
+    } catch (err: unknown) {
+      setStage2UploadsByKind((prev) => ({
+        ...prev,
+        [spec.kind]: {
+          ...initial,
+          status: 'error',
+          progress: 0,
+          errorMessage:
+            isApiError(err) || err instanceof Error
+              ? err.message
+              : 'Unggahan gagal.',
+        },
+      }));
+    }
+  };
 
   const handleOpenBuildingSubmitModal = () => {
+    const nextStage2Errors: Record<string, string> = {};
+    for (const spec of stage2Specs) {
+      const existingActive = activeDocs.some((d) => d.kind === spec.kind);
+      const uploadedSlot = stage2UploadsByKind[spec.kind];
+      if (
+        spec.required &&
+        !existingActive &&
+        (!uploadedSlot || uploadedSlot.status !== 'success' || !uploadedSlot.uploadId)
+      ) {
+        nextStage2Errors[spec.kind] =
+          `Dokumen wajib "${spec.label}" harus diunggah sebelum melanjutkan.`;
+      }
+    }
+    if (Object.keys(nextStage2Errors).length > 0) {
+      setStage2Errors(nextStage2Errors);
+      return;
+    }
+
     if (isSlotUnavailable) {
       openOverlay('conflict-warning', {
         variant: 'SLOT_UNAVAILABLE',
@@ -296,7 +393,7 @@ export function SubmitBuildingView({
         label: d.label,
         filename: d.filename,
       })),
-      extraDocs: readyExtraUploads.map((u) => ({
+      extraDocs: allExtraUploads.map((u) => ({
         label: u.label,
         filename: u.filename,
       })),
@@ -307,7 +404,7 @@ export function SubmitBuildingView({
         await api.guest.submitToBuilding({
           expected_version: app.version,
           idempotency_key: idempotencyKeyRef.current,
-          additional_upload_ids: readyExtraUploads.map((u) => u.uploadId!),
+          additional_upload_ids: allExtraUploads.map((u) => u.uploadId!),
         });
         await onRefresh();
         toast({
@@ -510,9 +607,82 @@ export function SubmitBuildingView({
         </div>
       </SectionCard>
 
+      {/* Required / Configured Stage-2 Building Documents */}
+      {stage2Specs.length > 0 ? (
+        <SectionCard
+          title="Dokumen Persyaratan Pengelola Gedung"
+          description="Dokumen khusus tahap kedua yang ditetapkan oleh kebijakan ruangan tujuan."
+        >
+          <div className="space-y-4">
+            {Object.keys(stage2Errors).length > 0 ? (
+              <FormErrorSummary
+                errors={Object.entries(stage2Errors).map(([kind, message]) => ({
+                  fieldId: `stage2-doc-${kind}`,
+                  message,
+                }))}
+              />
+            ) : null}
+
+            {stage2Specs.map((spec) => {
+              const slot = stage2UploadsByKind[spec.kind];
+              const maxMb = Math.max(
+                1,
+                Math.round(spec.max_size_bytes / (1024 * 1024)),
+              );
+              const items: UploadedFileItem[] = slot
+                ? [
+                    {
+                      id: slot.localId,
+                      filename: slot.filename,
+                      sizeBytes: slot.sizeBytes,
+                      mimeType: slot.mimeType,
+                      status: slot.status,
+                      progress: slot.progress,
+                      errorMessage: slot.errorMessage,
+                    },
+                  ]
+                : [];
+              return (
+                <div
+                  key={spec.kind}
+                  id={`stage2-doc-${spec.kind}`}
+                  className="space-y-2 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0"
+                >
+                  <FileUpload
+                    label={spec.label}
+                    description={spec.description}
+                    required={spec.required}
+                    accept={spec.allowed_mime_types.join(',')}
+                    maxSizeLabel={`Format PDF · Maks. ${maxMb} MB`}
+                    files={items}
+                    error={stage2Errors[spec.kind]}
+                    onFilesSelected={(picked) => {
+                      const file = picked[0];
+                      if (file) void handleUploadStage2Spec(spec, file);
+                    }}
+                    onRetryFile={() => {
+                      if (slot?.file) {
+                        void handleUploadStage2Spec(spec, slot.file);
+                      }
+                    }}
+                    onRemoveFile={() =>
+                      setStage2UploadsByKind((prev) => {
+                        const next = { ...prev };
+                        delete next[spec.kind];
+                        return next;
+                      })
+                    }
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </SectionCard>
+      ) : null}
+
       {/* Optional extra stage-2 building documents */}
       <SectionCard
-        title="Lampiran Operasional Gedung (Opsional)"
+        title="Lampiran Operasional Tambahan (Opsional)"
         description="Unggah denah tata letak kursi, rincian peralatan, atau berkas tambahan jika dibutuhkan oleh pengelola gedung."
       >
         <FileUpload

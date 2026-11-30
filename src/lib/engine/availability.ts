@@ -201,6 +201,7 @@ export interface SlotValidationInput {
   participant_count: number;
   required_amenities: string[];
   applicant_category: ApplicantCategory;
+  origin_unit_id?: string;
   exclude_application_id?: string;
   skip_lead_time_check?: boolean;
   skip_past_check?: boolean;
@@ -310,6 +311,21 @@ export function validateSlotAndPolicy(
     const msg = 'Kategori pemohon tidak termasuk kategori yang diizinkan pada ruangan ini.';
     reasons.push(msg);
     field_errors.applicant_category = msg;
+  }
+
+  if (room.facility_type === 'FACULTY' && !policy.allow_cross_faculty) {
+    const origin = input.origin_unit_id?.trim() ?? '';
+    if (!origin) {
+      const msg =
+        'Ruangan ini membatasi peminjaman untuk unit/fakultas pemilik. Pilih fakultas/unit asal pemohon.';
+      reasons.push(msg);
+      field_errors.origin_unit_id = msg;
+    } else if (origin !== room.owner_unit_id) {
+      const msg =
+        'Ruangan ini tidak mengizinkan peminjaman lintas fakultas/unit asal.';
+      reasons.push(msg);
+      field_errors.origin_unit_id = msg;
+    }
   }
 
   const fixedOverlaps =

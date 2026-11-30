@@ -64,6 +64,7 @@ export type CalendarSourceType = 'REQUEST' | 'EXTERNAL' | 'BLOCK';
 export type ApplicantCategory =
   | 'UKM'
   | 'ORMAWA'
+  | 'MAHASISWA_MANDIRI'
   | 'MAHASISWA'
   | 'UNIT_INTERNAL';
 
@@ -122,6 +123,8 @@ export interface Unit {
   updated_at: string;
 }
 
+export type DataSourceLabel = 'LOGAS_TERRAS_IMPORT' | 'SYNTHETIC';
+
 export interface Building {
   id: string;
   slug: string;
@@ -134,6 +137,7 @@ export interface Building {
   description: string;
   photo_url?: string | null;
   photo_alt?: string | null;
+  source_label?: DataSourceLabel;
   is_active: boolean;
   version: number;
   created_at: string;
@@ -194,6 +198,7 @@ export interface Room {
   amenities: string[];
   photo_url?: string | null;
   photo_alt?: string | null;
+  source_label?: DataSourceLabel;
   is_bookable: boolean;
   is_active: boolean;
   policy_summary?: string;
@@ -206,6 +211,7 @@ export interface ApplicantInfo {
   full_name: string;
   identity_number?: string;
   category: ApplicantCategory;
+  origin_unit_id?: string;
   organization_name?: string;
   email: string;
   phone_number?: string;
@@ -494,12 +500,41 @@ export interface AuditLogEntry {
   action: string;
   entity_type: string;
   entity_ref: string;
+  revision_id?: string | null;
+  revision_number?: number | null;
   unit_id?: string | null;
   unit_name?: string | null;
   outcome: 'SUCCESS' | 'DENIED' | 'CONFLICT' | 'ERROR';
   reason?: string;
   redacted_diff?: Record<string, { before?: unknown; after?: unknown }>;
   correlation_id: string;
+}
+
+export interface ConsultationInquiry {
+  id: string;
+  reference: string;
+  applicant_name: string;
+  identity_number?: string;
+  email: string;
+  phone_number?: string;
+  preferred_room_id?: string;
+  preferred_room_name?: string;
+  topic: string;
+  notes: string;
+  status_label: 'PERMINTAAN_INFORMASI_SIMULASI';
+  created_at: string;
+}
+
+export interface StudentSimProfile {
+  id: string;
+  full_name: string;
+  identity_number: string;
+  email: string;
+  affiliation_kind: 'UKM' | 'ORMAWA' | 'MAHASISWA_MANDIRI';
+  organization_name?: string;
+  origin_unit_id?: string;
+  affiliation_label: string;
+  mode_label: 'SIMULASI_MAHASISWA';
 }
 
 export interface GlobalConfig {
@@ -515,6 +550,7 @@ export interface GlobalConfig {
   privacy_notice_version: string;
   enable_public_tracking_summary: boolean;
   material_change_resets_letter: boolean;
+  official_contact_label?: string;
   amenities_catalog: string[];
   event_categories: Array<{ code: EventCategory; label: string }>;
   version: number;

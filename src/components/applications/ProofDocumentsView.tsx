@@ -14,6 +14,7 @@ import {
   FileCheck,
   FileText,
   History,
+  Printer,
 } from 'lucide-react';
 import { api, isApiError } from '@/lib/api';
 import {
@@ -29,6 +30,7 @@ import { useToast } from '@/components/overlays/ToastContext';
 import {
   AlertBanner,
   Breadcrumb,
+  Button,
   Card,
   DocumentCard,
   EmptyState,
@@ -167,7 +169,7 @@ export function ProofDocumentsView({
 
         <Link
           href={`/pengajuan/${app.id}`}
-          className="btn btn-secondary min-h-[44px]"
+          className="btn btn-secondary no-print min-h-[44px]"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>Kembali ke Detail</span>
@@ -307,6 +309,20 @@ export function ProofDocumentsView({
                       },
                     ]}
                   />
+
+                  <div className="no-print flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3">
+                    <p className="m-0 text-[12px] text-[var(--text-secondary)]">
+                      Ringkasan pratinjau sistem AlurRuang.
+                    </p>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      leadingIcon={<Printer className="h-4 w-4" />}
+                      onClick={() => window.print()}
+                    >
+                      Cetak Ringkasan
+                    </Button>
+                  </div>
                 </Card>
 
                 {activeAccDocs.length > 0 ? (
@@ -409,6 +425,20 @@ export function ProofDocumentsView({
                       },
                     ]}
                   />
+
+                  <div className="no-print flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3">
+                    <p className="m-0 text-[12px] text-[var(--text-secondary)]">
+                      Ringkasan konfirmasi booking sistem AlurRuang.
+                    </p>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      leadingIcon={<Printer className="h-4 w-4" />}
+                      onClick={() => window.print()}
+                    >
+                      Cetak Ringkasan
+                    </Button>
+                  </div>
                 </Card>
               </>
             ) : app.booking_status === 'CANCELLED' ? (

@@ -6,6 +6,7 @@ import type {
   AlternativeOffer,
   Application,
   DetailResponse,
+  FlexibilityPreference,
 } from '@/types/domain';
 import { ApiClientError, generateId, simulateLatency } from './client';
 import { appendAuditLog } from '@/lib/engine/audit';
@@ -33,6 +34,7 @@ import {
   executeGuestCancellation,
   executeGuestRevision,
   executeGuestSubmitToBuilding,
+  executeGuestUpdateFlexibility,
   expireStaleOffers,
   type GuestRevisePayload,
 } from '@/lib/engine/state-machine';
@@ -347,6 +349,27 @@ export const guestApi = {
         data: offer,
         version: offer.version,
         allowed_actions: [],
+      };
+    });
+  },
+
+  async updateFlexibility(payload: {
+    expected_version: number;
+    flexibility: FlexibilityPreference;
+  }): Promise<DetailResponse<Application>> {
+    await simulateLatency();
+    return mutateDb((db) => {
+      const session = requireActiveGuestSession(db);
+      const app = executeGuestUpdateFlexibility(
+        db,
+        session.application_id,
+        payload,
+      );
+      const allowed_actions = computeAllowedActions(db, app, { kind: 'GUEST' });
+      return {
+        data: stripInternalDecisionNotes({ ...app, allowed_actions }),
+        version: app.version,
+        allowed_actions,
       };
     });
   },

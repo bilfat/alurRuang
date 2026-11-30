@@ -5,7 +5,7 @@ import type { PaginatedResponse } from '@/types/domain';
  */
 export async function fetchAllPages<T>(
   fetchPage: (page: number, pageSize: number) => Promise<PaginatedResponse<T>>,
-  pageSize = 50,
+  pageSize = 200,
 ): Promise<T[]> {
   const first = await fetchPage(1, pageSize);
   const all = [...first.items];

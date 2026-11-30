@@ -19,9 +19,18 @@ export const applicantSchema = z
       .max(40, 'Nomor identitas maksimal 40 karakter.')
       .optional()
       .or(z.literal('')),
-    category: z.enum(['UKM', 'ORMAWA', 'MAHASISWA', 'UNIT_INTERNAL'], {
-      message: 'Pilih kategori pemohon yang valid.',
-    }),
+    category: z.enum(
+      ['UKM', 'ORMAWA', 'MAHASISWA_MANDIRI', 'MAHASISWA', 'UNIT_INTERNAL'],
+      {
+        message: 'Pilih kategori pemohon yang valid.',
+      },
+    ),
+    origin_unit_id: z
+      .string()
+      .trim()
+      .max(64, 'Identitas unit asal tidak valid.')
+      .optional()
+      .or(z.literal('')),
     organization_name: z
       .string()
       .trim()

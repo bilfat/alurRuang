@@ -58,17 +58,14 @@ export function isTestEnvironment(): boolean {
 }
 
 /**
- * Simulates lightweight network latency (120–180ms) in browser runtime so loading
- * skeletons render naturally, while staying zero-delay under Vitest.
+ * Zero-delay local prototype transport helper: resolves on microtask queue
+ * so all local catalog, availability, and workflow operations feel instant.
  */
 export async function simulateLatency(
-  minMs = 120,
-  maxMs = 180,
+  _minMs = 0,
+  _maxMs = 0,
 ): Promise<void> {
-  if (isTestEnvironment()) return;
-  const span = Math.max(0, maxMs - minMs);
-  const delay = minMs + Math.floor(Math.random() * (span + 1));
-  await new Promise((resolve) => setTimeout(resolve, delay));
+  return Promise.resolve();
 }
 
 let idCounter = 0;

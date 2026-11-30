@@ -110,8 +110,9 @@ export function clearTrackingStorage(): void {
 
 export const APPLICANT_CATEGORY_LABELS: Record<ApplicantCategory, string> = {
   UKM: 'Unit Kegiatan Mahasiswa (UKM)',
-  ORMAWA: 'Organisasi Kemahasiswaan (Ormawa)',
-  MAHASISWA: 'Mahasiswa',
+  ORMAWA: 'Organisasi Kemahasiswaan (Ormawa / Hima)',
+  MAHASISWA_MANDIRI: 'Mahasiswa Mandiri (Tanpa Afiliasi Organisasi/Fakultas)',
+  MAHASISWA: 'Mahasiswa (Berafiliasi Unit/Organisasi)',
   UNIT_INTERNAL: 'Unit Internal Kampus',
 };
 
@@ -144,7 +145,7 @@ export function getRevisionFieldLabel(fieldKey: string): string {
 
 export function getApprovalRouteLabel(route: ApprovalRoute): string {
   return route === 'PUBLIC_TWO_STAGE'
-    ? 'Jalur Umum (2 Tahap: Ditmawa → Pengelola Gedung)'
+    ? 'Jalur Umum (2 Tahap: DKKA/Ditmawa → ASUS/Pengelola Gedung)'
     : 'Jalur Fakultas (1 Tahap: Kemahasiswaan Fakultas)';
 }
 

@@ -6,12 +6,13 @@
 // PRD Ref: M01–M10, M13–M18, M20–M28, M30–M38; Design Ref: §4.3, §13
 
 import * as React from 'react';
+import { subscribeRemoteSync } from '@/lib/engine/db';
 import { registerQaHooks } from '@/lib/engine/test-hooks';
 import { MobileNavDrawer } from '@/components/shell/MobileNavDrawer';
 import { OverlayProvider } from './OverlayContext';
 import { OverlayHost } from './OverlayHost';
 import { registerOverlayRenderer } from './registry';
-import { ToastProvider } from './ToastContext';
+import { ToastProvider, useToast } from './ToastContext';
 import { AccessHelpModal } from './modals/AccessHelpModal';
 import { AccountFormModal } from './modals/AccountFormModal';
 import { ApproveFacultyAtomicModal } from './modals/ApproveFacultyAtomicModal';
@@ -220,6 +221,26 @@ export function registerCoreOverlays(): void {
 // Register core overlays at module evaluation so first client render can immediately open any core modal.
 registerCoreOverlays();
 
+function RemoteSyncToastListener() {
+  const { toast } = useToast();
+  const lastToastAtRef = React.useRef(0);
+
+  React.useEffect(() => {
+    return subscribeRemoteSync(() => {
+      const now = Date.now();
+      if (now - lastToastAtRef.current < 2500) return;
+      lastToastAtRef.current = now;
+      toast({
+        tone: 'info',
+        title: 'Data terbaru disinkronkan',
+        message: 'Perubahan dari tab lain telah diperbarui secara otomatis.',
+      });
+    });
+  }, [toast]);
+
+  return null;
+}
+
 export function ClientBootstrap({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     registerQaHooks();
@@ -228,6 +249,7 @@ export function ClientBootstrap({ children }: { children: React.ReactNode }) {
   return (
     <ToastProvider>
       <OverlayProvider>
+        <RemoteSyncToastListener />
         {children}
         <OverlayHost />
       </OverlayProvider>

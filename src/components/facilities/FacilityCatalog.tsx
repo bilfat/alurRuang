@@ -41,6 +41,7 @@ import {
   SearchInput,
   Select,
   Skeleton,
+  ToneBadge,
 } from '@/components/ui';
 import type { Building, FacilityType, OpeningHourWindow } from '@/types/domain';
 import {
@@ -888,6 +889,46 @@ export function FacilityCatalog({
           description={`${availError} Daftar ruangan tetap ditampilkan; Anda dapat memeriksa detail slot di halaman ruangan atau kalender.`}
         />
       ) : null}
+
+      {/* Unified availability + conflict awareness legend (FR-04) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface)] px-4 py-3 text-[12px] text-[var(--text-secondary)]">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="font-semibold text-[var(--text-primary)]">
+            Status Pencarian &amp; Konflik Slot:
+          </span>
+          <ToneBadge
+            tone="success"
+            icon="Check"
+            label="Tersedia pada slot"
+          />
+          <ToneBadge
+            tone="warning"
+            icon="TriangleAlert"
+            label="Ada permintaan pending (belum terkunci)"
+          />
+          <ToneBadge
+            tone="danger"
+            icon="CalendarX2"
+            label="Sudah dikonfirmasi"
+          />
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          leadingIcon={<Calendar className="h-4 w-4" />}
+          onClick={() => {
+            const q = new URLSearchParams();
+            if (filters.buildingId) q.set('building', filters.buildingId);
+            if (filters.date) q.set('date', filters.date);
+            router.push(
+              q.toString() ? `/kalender?${q.toString()}` : '/kalender',
+            );
+          }}
+        >
+          Lihat Matriks Kalender
+        </Button>
+      </div>
 
       {/* Partial date/time hint */}
       {filters.date && !hasValidSlotFilter && !hasInvalidSlotRange ? (

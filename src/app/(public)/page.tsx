@@ -232,12 +232,19 @@ export default function HomePage() {
                   href="/pengajuan/baru"
                   className="btn btn-primary min-h-[48px] px-5 py-3 text-[15px]"
                 >
-                  <span>Ajukan Peminjaman</span>
+                  <span>Ajukan (UKM / Organisasi)</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
-                  href="/kalender"
+                  href="/pengajuan/baru?jalur=mandiri"
                   className="btn btn-secondary min-h-[48px] px-5 py-3 text-[15px]"
+                >
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  <span>Mahasiswa Mandiri (Konsultasi ASUS)</span>
+                </Link>
+                <Link
+                  href="/kalender"
+                  className="btn btn-ghost min-h-[48px] px-4 py-3 text-[15px]"
                 >
                   <Calendar className="h-4 w-4" aria-hidden="true" />
                   <span>Cek Ketersediaan</span>
@@ -320,31 +327,47 @@ export default function HomePage() {
               </form>
             </div>
 
-            {/* Right column (5 cols): Live glass-preview availability panel */}
+            {/* Right column (5 cols): Campus context + Live glass-preview availability panel */}
             <aside
               aria-label="Pratinjau ketersediaan fasilitas hari ini"
-              className="glass-preview min-w-0 rounded-[var(--radius-xl)] p-5 lg:col-span-5"
+              className="glass-preview min-w-0 overflow-hidden rounded-[var(--radius-xl)] lg:col-span-5"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3.5">
-                <div>
-                  <h2 className="heading-4 text-[var(--text-primary)]">
-                    Ketersediaan Hari Ini
-                  </h2>
-                  <p className="tabular mt-0.5 text-[12px] text-[var(--text-secondary)]">
-                    {todayYmd
-                      ? `${formatWibDate(`${todayYmd}T12:00:00+07:00`)} · WIB (Asia/Jakarta)`
-                      : 'WIB (Asia/Jakarta)'}
-                  </p>
+              <div className="relative aspect-[16/7] w-full overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--slate-100)]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/tel-u-hero.jpg"
+                  alt="Kawasan Kampus Telkom University (referensi katalog LOGAS/TERRAS)"
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[var(--slate-900)]/75 via-[var(--slate-900)]/20 to-transparent" />
+                <div className="absolute inset-x-4 bottom-3 flex items-end justify-between gap-2 text-[var(--white)]">
+                  <div>
+                    <p className="m-0 text-[13px] font-semibold">
+                      Ketersediaan Hari Ini
+                    </p>
+                    <p className="tabular m-0 text-[11px] opacity-90">
+                      {todayYmd
+                        ? `${formatWibDate(`${todayYmd}T12:00:00+07:00`)} · WIB`
+                        : 'WIB (Asia/Jakarta)'}
+                    </p>
+                  </div>
+                  <Link
+                    href="/kalender"
+                    className="inline-flex min-h-[36px] items-center rounded-[var(--radius-sm)] bg-[var(--white)]/95 px-2.5 py-1 text-[12px] font-semibold text-[var(--brand-800)] no-underline hover:bg-[var(--white)]"
+                  >
+                    Buka kalender
+                  </Link>
                 </div>
-                <Link
-                  href="/kalender"
-                  className="btn btn-link min-h-[44px] text-[13px] md:min-h-[36px]"
-                >
-                  Buka kalender
-                </Link>
               </div>
 
-              <div className="mt-4 space-y-2.5">
+              <div className="p-5">
+              <div className="hidden" aria-hidden="true">
+                <h2 className="heading-4 text-[var(--text-primary)]">
+                  Ketersediaan Hari Ini
+                </h2>
+              </div>
+
+              <div className="space-y-2.5">
                 {loading ? (
                   <div className="space-y-2.5" aria-busy="true">
                     {Array.from({ length: 4 }).map((_, i) => (
@@ -422,10 +445,11 @@ export default function HomePage() {
                   aria-hidden="true"
                 />
                 <span>
-                  Tampilan publik hanya menampilkan status ketersediaan dan
-                  jumlah pengajuan secara anonim.
+                  Tampilan publik menampilkan status ketersediaan dan jumlah
+                  pengajuan bersaing secara anonim.
                 </span>
               </p>
+              </div>
             </aside>
           </div>
         </div>
@@ -478,14 +502,16 @@ export default function HomePage() {
                 Fasilitas Umum Kampus
               </h3>
               <p className="max-w-[65ch] text-[14px] leading-[22px] text-[var(--text-secondary)]">
-                Gedung Serba Guna, Auditorium, dan ruang kegiatan lintas
-                organisasi. Surat permohonan diperiksa terlebih dahulu oleh{' '}
-                <strong className="text-[var(--text-primary)]">Ditmawa</strong>{' '}
-                (Tahap 1), lalu dilanjutkan ke pengelola gedung{' '}
+                Gedung Serba Guna, Auditorium, Sport Center, dan ruang kegiatan
+                lintas organisasi. Surat permohonan disahkan oleh{' '}
                 <strong className="text-[var(--text-primary)]">
-                  LOGAS/ASUS
+                  DKKA/Ditmawa
                 </strong>{' '}
-                untuk konfirmasi jadwal (Tahap 2).
+                (Tahap 1), lalu diteruskan ke pengelola fasilitas{' '}
+                <strong className="text-[var(--text-primary)]">
+                  ASUS/LOGAS
+                </strong>{' '}
+                untuk konfirmasi alokasi ruangan (Tahap 2).
               </p>
             </div>
             <div>
@@ -656,11 +682,11 @@ export default function HomePage() {
               </li>
               <li className="rounded-[var(--radius-md)] border border-[var(--info-border)]/30 bg-[var(--info-bg)] p-3.5">
                 <p className="text-[13px] font-semibold text-[var(--info-fg)]">
-                  2. ACC Surat oleh Ditmawa
+                  2. ACC Surat oleh DKKA/Ditmawa
                 </p>
                 <p className="mt-1 text-[13px] leading-[20px] text-[var(--text-primary)]">
-                  Surat diperiksa Ditmawa. Status ACC (Biru) belum mengunci
-                  ruangan.
+                  Surat disahkan DKKA/Ditmawa. Alokasi ruangan belum dikonfirmasi
+                  oleh ASUS.
                 </p>
               </li>
               <li className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--slate-50)] p-3.5">
@@ -668,8 +694,8 @@ export default function HomePage() {
                   3. Ajukan ke Pengelola Gedung
                 </p>
                 <p className="mt-1 text-[13px] leading-[20px] text-[var(--text-secondary)]">
-                  Buka detail pengajuan Anda dan tekan tombol lanjut ke gedung
-                  (LOGAS/ASUS).
+                  Buka detail pengajuan Anda dan tekan tombol lanjut ke pengelola
+                  fasilitas (ASUS/LOGAS).
                 </p>
               </li>
               <li className="rounded-[var(--radius-md)] border border-[var(--success-border)]/30 bg-[var(--success-bg)] p-3.5">
@@ -677,7 +703,7 @@ export default function HomePage() {
                   4. Booking Terkonfirmasi
                 </p>
                 <p className="mt-1 text-[13px] leading-[20px] text-[var(--text-primary)]">
-                  Setelah disetujui LOGAS/ASUS, jadwal resmi terkunci (Hijau)
+                  Setelah disetujui ASUS/LOGAS, jadwal resmi terkunci (Hijau)
                   dan bukti ringkasan tersedia.
                 </p>
               </li>

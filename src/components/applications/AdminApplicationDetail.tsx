@@ -1191,7 +1191,7 @@ export function AdminApplicationDetail({
             {activeTab === 'riwayat' ? (
               <SectionCard
                 title="Riwayat Keputusan & Revisi"
-                description="Catatan kronologis permanen mencakup revisi pemohon, catatan publik, dan catatan internal petugas."
+                description="Catatan kronologis permanen mencakup revisi pemohon, catatan publik, dan catatan internal petugas. Waktu pengajuan bukan aturan otomatis siapa cepat pasti mendapat ruangan."
               >
                 <Timeline
                   items={timelineItems}
@@ -1215,8 +1215,17 @@ export function AdminApplicationDetail({
               app.booking_status === 'NOT_SUBMITTED' ? (
                 <AlertBanner
                   tone="info"
-                  title="Surat sudah disetujui"
-                  description="Peminjaman ruangan belum dikonfirmasi. Menunggu pemohon mengajukan ke pengelola gedung."
+                  title="Surat sudah disahkan DKKA/Ditmawa"
+                  description="Surat telah disahkan. Alokasi ruangan belum dikonfirmasi oleh ASUS. Menunggu pemohon mengajukan ke pengelola gedung."
+                />
+              ) : null}
+
+              {roleMode === 'ditmawa' &&
+              app.letter_status === 'PENDING_REVIEW' ? (
+                <AlertBanner
+                  tone="info"
+                  title="Kewenangan DKKA/Ditmawa: Pengesahan Surat"
+                  description="Pengesahan surat memverifikasi administrasi kegiatan dan tidak menjamin ataupun mengunci slot ruangan di ASUS."
                 />
               ) : null}
 

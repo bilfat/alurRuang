@@ -236,7 +236,7 @@ describe('resolvePrimaryApplicantStatus (PRD §4.3 priority order)', () => {
     expect(resolvePrimaryApplicantStatus(publicAcc, beforeEvent)).toMatchObject({
       code: 'LETTER_APPROVED_AWAITING_BUILDING_SUBMIT',
       tone: 'info',
-      label: 'Surat disetujui — belum diajukan ke gedung',
+      label: 'Surat disahkan DKKA — belum diajukan ke ASUS',
     });
   });
 
@@ -250,7 +250,7 @@ describe('resolvePrimaryApplicantStatus (PRD §4.3 priority order)', () => {
     ).toMatchObject({
       code: 'BOOKING_PENDING',
       tone: 'warning',
-      label: 'Menunggu konfirmasi peminjaman',
+      label: 'Menunggu konfirmasi ASUS/LOGAS',
     });
   });
 });

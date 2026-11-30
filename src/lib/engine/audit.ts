@@ -75,6 +75,8 @@ export interface AppendAuditInput {
   action: string;
   entity_type: string;
   entity_ref: string;
+  revision_id?: string | null;
+  revision_number?: number | null;
   unit_id?: string | null;
   unit_name?: string | null;
   outcome: 'SUCCESS' | 'DENIED' | 'CONFLICT' | 'ERROR';
@@ -97,6 +99,10 @@ export function appendAuditLog(
     action: input.action,
     entity_type: input.entity_type,
     entity_ref: input.entity_ref,
+    ...(input.revision_id !== undefined ? { revision_id: input.revision_id } : {}),
+    ...(input.revision_number !== undefined
+      ? { revision_number: input.revision_number }
+      : {}),
     unit_id: input.unit_id ?? null,
     unit_name: input.unit_name ?? null,
     outcome: input.outcome,

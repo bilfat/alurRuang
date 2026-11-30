@@ -29,6 +29,11 @@ import {
   type GuestTokenRecord,
 } from './auth';
 import { DEFAULT_OPENING_HOURS } from './availability';
+import {
+  createImportedLogasCatalog,
+  LOGAS_COMPAT_BUILDING_PHOTOS,
+  LOGAS_COMPAT_ROOM_PHOTOS,
+} from './logas-catalog';
 
 /**
  * Deterministic test credentials (documented ONLY in docs/seed-credentials.md,
@@ -137,6 +142,8 @@ export function createSeedDb(): AlurRuangDb {
     privacy_notice_version: '2026.1',
     enable_public_tracking_summary: true,
     material_change_resets_letter: true,
+    official_contact_label:
+      'Layanan Peminjaman Ruang Kampus (Ditmawa & LOGAS/ASUS)',
     amenities_catalog: [
       'Proyektor',
       'Sound System',
@@ -538,6 +545,30 @@ export function createSeedDb(): AlurRuangDb {
   ];
 
   // --- Room Policies ---
+  const importedLogas = createImportedLogasCatalog(baseCreated);
+
+  for (const bld of buildings) {
+    const compatPhoto = LOGAS_COMPAT_BUILDING_PHOTOS[bld.id];
+    if (compatPhoto && !bld.photo_url) {
+      bld.photo_url = compatPhoto.photo_url;
+      bld.photo_alt = compatPhoto.photo_alt;
+      bld.source_label = bld.id === 'bld-barat' ? 'SYNTHETIC' : 'LOGAS_TERRAS_IMPORT';
+    }
+  }
+  buildings.push(...importedLogas.buildings);
+
+  for (const rm of rooms) {
+    const compatPhoto = LOGAS_COMPAT_ROOM_PHOTOS[rm.id];
+    if (compatPhoto && !rm.photo_url) {
+      rm.photo_url = compatPhoto.photo_url;
+      rm.photo_alt = compatPhoto.photo_alt;
+      rm.source_label = 'LOGAS_TERRAS_IMPORT';
+    }
+  }
+  rooms.push(...importedLogas.rooms);
+
+  const importedPublicBuildingIds = importedLogas.buildings.map((b) => b.id);
+
   const roomPolicies: RoomPolicy[] = rooms.map((room) => ({
     room_id: room.id,
     inherit_global: true,
@@ -631,7 +662,7 @@ export function createSeedDb(): AlurRuangDb {
         admin_account_id: 'acc-logas-coord',
         role: 'LOGAS',
         unit_ids: ['unit-logas'],
-        building_ids: ['bld-gsg', 'bld-auditorium'],
+        building_ids: ['bld-gsg', 'bld-auditorium', ...importedPublicBuildingIds],
         can_create_public_buildings: true,
         version: 1,
         updated_at: baseCreated,
@@ -2070,6 +2101,7 @@ export function createSeedDb(): AlurRuangDb {
     idempotencyRecords: [],
     rateLimits: [],
     historicalUnitExposures: [],
+    consultationInquiries: [],
     sequenceCounters: {
       applicationRef: 405,
     },

@@ -18,6 +18,7 @@ import {
   Edit3,
   Eye,
   FileText,
+  Lock,
   RefreshCw,
   Send,
   ShieldCheck,
@@ -44,11 +45,17 @@ import type {
   EventCategory,
   FacilityType,
   RequiredDocumentSpec,
+  StudentSimProfile,
 } from '@/types/domain';
 import {
   AccordionContent,
   StepTransition,
 } from '@/components/motion/content-transition';
+import {
+  STUDENT_SIM_EVENT,
+  StudentSimMenu,
+} from '@/components/auth/StudentSimMenu';
+import { MandiriConsultationPanel } from './MandiriConsultationPanel';
 import { useOverlay } from '@/components/overlays/OverlayContext';
 import { useToast } from '@/components/overlays/ToastContext';
 import {
@@ -62,6 +69,7 @@ import {
   FormErrorSummary,
   KeyValueList,
   NumberInput,
+  SearchableSelect,
   Select,
   Skeleton,
   Stepper,
@@ -110,6 +118,7 @@ interface WizardState {
   fullName: string;
   identityNumber: string;
   applicantCategory: ApplicantCategory | '';
+  originUnitId: string;
   organizationName: string;
   email: string;
   phoneNumber: string;
@@ -157,11 +166,22 @@ export function BookingWizard() {
   const { toast } = useToast();
 
   const [facilities, setFacilities] = React.useState<PublicFacilityItem[]>([]);
+  const [facultyUnits, setFacultyUnits] = React.useState<
+    Array<{ id: string; code: string; name: string }>
+  >([]);
   const [loadingCatalog, setLoadingCatalog] = React.useState(true);
   const [catalogError, setCatalogError] = React.useState<string | null>(null);
   const [maxUploadSizeMb, setMaxUploadSizeMb] = React.useState(10);
 
   const [step, setStep] = React.useState(0);
+  const [studentSession, setStudentSession] =
+    React.useState<StudentSimProfile | null>(null);
+  const [sessionChecked, setSessionChecked] = React.useState(false);
+  const [applicantMode, setApplicantMode] = React.useState<
+    'ORGANISASI' | 'MAHASISWA_MANDIRI'
+  >(() =>
+    searchParams.get('jalur') === 'mandiri' ? 'MAHASISWA_MANDIRI' : 'ORGANISASI',
+  );
   const [direction, setDirection] = React.useState<1 | -1>(1);
   const [highestStepVisited, setHighestStepVisited] = React.useState(0);
   const [mobileSummaryOpen, setMobileSummaryOpen] = React.useState(false);
@@ -176,6 +196,7 @@ export function BookingWizard() {
     fullName: '',
     identityNumber: '',
     applicantCategory: '',
+    originUnitId: '',
     organizationName: '',
     email: '',
     phoneNumber: '',
@@ -230,6 +251,7 @@ export function BookingWizard() {
         api.public.getPublicConfig(),
       ]);
       setFacilities(allFacilities);
+      setFacultyUnits(cfg.faculty_units);
       setMaxUploadSizeMb(cfg.max_upload_size_mb);
     } catch (err: unknown) {
       setCatalogError(
@@ -245,6 +267,44 @@ export function BookingWizard() {
   React.useEffect(() => {
     void loadCatalog();
   }, [loadCatalog]);
+
+  // Sync active student session into applicant profile and unlock form access
+  React.useEffect(() => {
+    let active = true;
+    const syncStudentProfile = async () => {
+      const sim = await api.auth.getStudentDemoSession();
+      if (!active) return;
+      setStudentSession(sim);
+      setSessionChecked(true);
+      if (!sim) return;
+      if (sim.affiliation_kind === 'MAHASISWA_MANDIRI') {
+        setApplicantMode('MAHASISWA_MANDIRI');
+      }
+      setForm((prev) => ({
+        ...prev,
+        fullName: prev.fullName || sim.full_name,
+        identityNumber: prev.identityNumber || sim.identity_number,
+        email: prev.email || sim.email,
+        applicantCategory:
+          prev.applicantCategory ||
+          (sim.affiliation_kind === 'MAHASISWA_MANDIRI'
+            ? 'MAHASISWA_MANDIRI'
+            : sim.affiliation_kind),
+        organizationName: prev.organizationName || sim.organization_name || '',
+        originUnitId: prev.originUnitId || sim.origin_unit_id || '',
+      }));
+    };
+
+    void syncStudentProfile();
+    const handler = () => {
+      void syncStudentProfile();
+    };
+    window.addEventListener(STUDENT_SIM_EVENT, handler);
+    return () => {
+      active = false;
+      window.removeEventListener(STUDENT_SIM_EVENT, handler);
+    };
+  }, []);
 
   React.useEffect(() => {
     setForm((prev) =>
@@ -659,10 +719,24 @@ export function BookingWizard() {
           'Kategori pemohon ini tidak diizinkan oleh kebijakan ruangan yang dipilih.';
       }
 
+      if (
+        selectedRoom?.facility_type === 'FACULTY' &&
+        !selectedRoom.policy.allow_cross_faculty
+      ) {
+        if (!form.originUnitId) {
+          errs.originUnitId =
+            'Ruangan ini membatasi peminjaman lintas fakultas. Pilih fakultas atau unit asal pemohon.';
+        } else if (form.originUnitId !== selectedRoom.owner_unit_id) {
+          errs.originUnitId =
+            'Ruangan ini tidak mengizinkan peminjaman lintas fakultas/unit asal.';
+        }
+      }
+
       const parsed = applicantSchema.safeParse({
         full_name: form.fullName,
         identity_number: form.identityNumber,
         category: form.applicantCategory || undefined,
+        origin_unit_id: form.originUnitId || undefined,
         organization_name: form.organizationName,
         email: form.email,
         phone_number: form.phoneNumber,
@@ -849,6 +923,7 @@ export function BookingWizard() {
             full_name: form.fullName.trim(),
             identity_number: form.identityNumber.trim() || undefined,
             category,
+            origin_unit_id: form.originUnitId || undefined,
             organization_name: form.organizationName.trim() || undefined,
             email: form.email.trim(),
             phone_number: form.phoneNumber.trim() || undefined,
@@ -971,20 +1046,160 @@ export function BookingWizard() {
     message,
   }));
 
-  const availableCategories =
+  const baseCategories =
     selectedRoom?.policy.allowed_applicant_categories ?? [
       'UKM',
       'ORMAWA',
       'MAHASISWA',
       'UNIT_INTERNAL',
     ];
+  const availableCategories: ApplicantCategory[] = [
+    ...baseCategories.filter((c) => c !== 'MAHASISWA_MANDIRI'),
+    'MAHASISWA_MANDIRI',
+  ];
+
+  const isMandiriSelected =
+    applicantMode === 'MAHASISWA_MANDIRI' ||
+    form.applicantCategory === 'MAHASISWA_MANDIRI';
 
   const candidateRoomChoices = facilities.filter(
     (f) => f.id !== form.roomId && (!selectedRoom || f.facility_type === selectedRoom.facility_type),
   );
 
+  const isLockedForAuth = sessionChecked && !studentSession;
+
   return (
-    <div className="space-y-6">
+    <div className="relative">
+      {isLockedForAuth ? (
+        <div
+          role="region"
+          aria-label="Akses pengajuan memerlukan login"
+          className="absolute inset-0 z-20 flex items-start justify-center rounded-[var(--radius-xl)] bg-[var(--surface)]/55 p-4 pt-10 backdrop-blur-md sm:items-center sm:pt-6"
+        >
+          <div className="w-full max-w-[440px] space-y-4 rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--surface)]/92 p-6 text-center shadow-[var(--shadow-3)] backdrop-blur-lg">
+            <div
+              className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--brand-50)] text-[var(--primary)]"
+              aria-hidden="true"
+            >
+              <Lock className="h-6 w-6" />
+            </div>
+            <div className="space-y-1.5">
+              <h2 className="heading-3 text-[var(--text-primary)]">
+                Wajib Login untuk Mengajukan Peminjaman
+              </h2>
+              <p className="text-[14px] leading-[22px] text-[var(--text-secondary)]">
+                Silakan masuk terlebih dahulu menggunakan akun mahasiswa (UKM,
+                Ormawa, atau Mahasiswa Mandiri) untuk membuka formulir pengajuan
+                dan menyinkronkan riwayat peminjaman Anda.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:justify-center">
+              <Link
+                href="/admin/login?next=/pengajuan/baru"
+                className="btn btn-primary min-h-[44px] flex-1"
+              >
+                Masuk Sekarang
+              </Link>
+              <Link
+                href="/fasilitas"
+                className="btn btn-secondary min-h-[44px] flex-1"
+              >
+                Lihat Katalog
+              </Link>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <div
+        aria-hidden={isLockedForAuth || undefined}
+        className={
+          isLockedForAuth
+            ? 'pointer-events-none space-y-6 select-none opacity-60 blur-[2px] transition'
+            : 'space-y-6'
+        }
+      >
+      {/* Entry selector separating UKM/Ormawa vs Mahasiswa Mandiri (FR-02) & Student account link */}
+      <Card padding="md" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+              Jalur Pemohon
+            </h2>
+            <p className="text-[13px] text-[var(--text-secondary)]">
+              Pilih status afiliasi Anda sebelum mengisi formulir peminjaman.
+            </p>
+          </div>
+          <StudentSimMenu nextPath="/pengajuan/baru" />
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => {
+              setApplicantMode('ORGANISASI');
+              if (form.applicantCategory === 'MAHASISWA_MANDIRI') {
+                updateField('applicantCategory', '');
+              }
+            }}
+            aria-pressed={!isMandiriSelected}
+            className={[
+              'flex cursor-pointer flex-col items-start gap-1 rounded-[var(--radius-md)] border p-3.5 text-left transition-colors',
+              !isMandiriSelected
+                ? 'border-[var(--primary)] bg-[var(--brand-50)]'
+                : 'border-[var(--border-control)] bg-[var(--surface)] hover:bg-[var(--slate-50)]',
+            ].join(' ')}
+          >
+            <span className="text-[14px] font-semibold text-[var(--text-primary)]">
+              UKM / Ormawa / Unit Kampus
+            </span>
+            <span className="text-[12px] leading-[18px] text-[var(--text-secondary)]">
+              Pengajuan 5 tahap menuju pengesahan DKKA/Ditmawa &amp; konfirmasi
+              ASUS atau Fakultas.
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setApplicantMode('MAHASISWA_MANDIRI');
+              updateField('applicantCategory', 'MAHASISWA_MANDIRI');
+            }}
+            aria-pressed={isMandiriSelected}
+            className={[
+              'flex cursor-pointer flex-col items-start gap-1 rounded-[var(--radius-md)] border p-3.5 text-left transition-colors',
+              isMandiriSelected
+                ? 'border-[var(--warning-border)] bg-[var(--warning-bg)]'
+                : 'border-[var(--border-control)] bg-[var(--surface)] hover:bg-[var(--slate-50)]',
+            ].join(' ')}
+          >
+            <span className="text-[14px] font-semibold text-[var(--text-primary)]">
+              Mahasiswa Mandiri (Tanpa Afiliasi Organisasi / Fakultas)
+            </span>
+            <span className="text-[12px] leading-[18px] text-[var(--text-secondary)]">
+              Dialihkan ke panduan konsultasi ASUS &amp; formulir permintaan
+              informasi (bukan booking otomatis).
+            </span>
+          </button>
+        </div>
+      </Card>
+
+      {isMandiriSelected ? (
+        <MandiriConsultationPanel
+          facilities={facilities}
+          initialRoomId={form.roomId}
+          initialFullName={form.fullName}
+          initialIdentityNumber={form.identityNumber}
+          initialEmail={form.email}
+          onSwitchToOrganization={() => {
+            setApplicantMode('ORGANISASI');
+            if (form.applicantCategory === 'MAHASISWA_MANDIRI') {
+              updateField('applicantCategory', '');
+            }
+          }}
+        />
+      ) : (
+        <>
       <Card padding="md">
         <Stepper
           steps={WIZARD_STEPS}
@@ -1069,17 +1284,19 @@ export function BookingWizard() {
                   </div>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <Select
+                    <SearchableSelect
                       id="wizard-facilityTypeFilter"
                       label="Jenis Fasilitas"
                       value={form.facilityTypeFilter}
-                      onChange={(e) => {
-                        const val = e.target.value as '' | FacilityType;
+                      searchPlaceholder="Cari jenis fasilitas…"
+                      onValueChange={(nextVal) => {
+                        const val = nextVal as '' | FacilityType;
                         setForm((prev) => ({
                           ...prev,
                           facilityTypeFilter: val,
                           buildingId: '',
                           roomId: '',
+                          candidateRoomIds: [],
                         }));
                         setIsDirty(true);
                       }}
@@ -1090,14 +1307,15 @@ export function BookingWizard() {
                       ]}
                     />
 
-                    <Select
+                    <SearchableSelect
                       id="wizard-buildingId"
                       label="Gedung"
                       value={form.buildingId}
-                      onChange={(e) => {
+                      searchPlaceholder="Ketik nama gedung…"
+                      onValueChange={(nextBuildingId) => {
                         setForm((prev) => ({
                           ...prev,
-                          buildingId: e.target.value,
+                          buildingId: nextBuildingId,
                           roomId: '',
                         }));
                         setIsDirty(true);
@@ -1112,15 +1330,15 @@ export function BookingWizard() {
                     />
                   </div>
 
-                  <Select
+                  <SearchableSelect
                     id="wizard-roomId"
                     label="Ruangan / Fasilitas"
                     required
                     value={form.roomId}
                     placeholder="Pilih ruangan yang ingin dipinjam"
+                    searchPlaceholder="Ketik nama ruangan, gedung, atau kapasitas…"
                     error={stepErrors.roomId}
-                    onChange={(e) => {
-                      const nextRoomId = e.target.value;
+                    onValueChange={(nextRoomId) => {
                       const matched = facilities.find((f) => f.id === nextRoomId);
                       setForm((prev) => ({
                         ...prev,
@@ -1131,6 +1349,15 @@ export function BookingWizard() {
                         requiredAmenities: prev.requiredAmenities.filter((a) =>
                           matched ? matched.amenities.includes(a) : true,
                         ),
+                        candidateRoomIds: prev.candidateRoomIds.filter((rid) => {
+                          if (rid === nextRoomId) return false;
+                          if (!matched) return true;
+                          const candidate = facilities.find((f) => f.id === rid);
+                          return (
+                            candidate !== undefined &&
+                            candidate.facility_type === matched.facility_type
+                          );
+                        }),
                       }));
                       setIsDirty(true);
                       setStepErrors((prev) => {
@@ -1141,7 +1368,9 @@ export function BookingWizard() {
                     }}
                     options={roomsOptions.map((r) => ({
                       value: r.id,
-                      label: `${r.name} — ${r.building.name} (Kapasitas ${formatCapacity(r.capacity)})`,
+                      label: r.name,
+                      description: `${r.building.name} · Kapasitas ${formatCapacity(r.capacity)}`,
+                      keywords: `${r.code} ${r.owner_unit_name ?? ''}`,
                     }))}
                   />
 
@@ -1278,12 +1507,13 @@ export function BookingWizard() {
                       placeholder="Pilih kategori pemohon"
                       error={stepErrors.applicantCategory}
                       helperText="Mengikuti kategori yang diizinkan pada kebijakan ruangan terpilih."
-                      onChange={(e) =>
-                        updateField(
-                          'applicantCategory',
-                          e.target.value as ApplicantCategory | '',
-                        )
-                      }
+                      onChange={(e) => {
+                        const nextCat = e.target.value as ApplicantCategory | '';
+                        updateField('applicantCategory', nextCat);
+                        if (nextCat === 'MAHASISWA_MANDIRI') {
+                          setApplicantMode('MAHASISWA_MANDIRI');
+                        }
+                      }}
                       options={availableCategories.map((cat) => ({
                         value: cat,
                         label: APPLICANT_CATEGORY_LABELS[cat],
@@ -1313,27 +1543,58 @@ export function BookingWizard() {
                   </div>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <TextInput
-                      id="wizard-email"
-                      label="Alamat Email Aktif"
-                      type="email"
-                      required
-                      value={form.email}
-                      onChange={(e) => updateField('email', e.target.value)}
-                      placeholder="nama@kampus.ac.id"
-                      error={stepErrors.email}
+                    <Select
+                      id="wizard-originUnitId"
+                      label="Fakultas / Unit Asal Pemohon"
+                      required={
+                        selectedRoom?.facility_type === 'FACULTY' &&
+                        !selectedRoom.policy.allow_cross_faculty
+                      }
+                      value={form.originUnitId}
+                      placeholder="Pilih fakultas atau unit asal"
+                      error={stepErrors.originUnitId}
+                      helperText={
+                        selectedRoom?.facility_type === 'FACULTY' &&
+                        !selectedRoom.policy.allow_cross_faculty
+                          ? `Ruangan ini khusus untuk pemohon dari ${selectedRoom.owner_unit_name ?? 'fakultas pemilik'}.`
+                          : 'Membantu memverifikasi kebijakan akses lintas fakultas apabila berlaku.'
+                      }
+                      onChange={(e) => updateField('originUnitId', e.target.value)}
+                      options={[
+                        ...facultyUnits.map((u) => ({
+                          value: u.id,
+                          label: u.name,
+                        })),
+                        {
+                          value: 'UNIT_UNIVERSITAS',
+                          label: 'UKM / Ormawa / Unit Tingkat Universitas',
+                        },
+                      ]}
                     />
 
-                    <TextInput
-                      id="wizard-phoneNumber"
-                      label="Nomor Kontak / WhatsApp"
-                      type="tel"
-                      value={form.phoneNumber}
-                      onChange={(e) => updateField('phoneNumber', e.target.value)}
-                      placeholder="0812-3456-7890"
-                      helperText="Opsional, memudahkan koordinasi teknis lapangan."
-                      error={stepErrors.phoneNumber}
-                    />
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:col-span-2">
+                      <TextInput
+                        id="wizard-email"
+                        label="Alamat Email Aktif"
+                        type="email"
+                        required
+                        value={form.email}
+                        onChange={(e) => updateField('email', e.target.value)}
+                        placeholder="nama@kampus.ac.id"
+                        error={stepErrors.email}
+                      />
+
+                      <TextInput
+                        id="wizard-phoneNumber"
+                        label="Nomor Kontak / WhatsApp"
+                        type="tel"
+                        value={form.phoneNumber}
+                        onChange={(e) => updateField('phoneNumber', e.target.value)}
+                        placeholder="0812-3456-7890"
+                        helperText="Opsional, memudahkan koordinasi teknis lapangan."
+                        error={stepErrors.phoneNumber}
+                      />
+                    </div>
                   </div>
                 </div>
               ) : null}
@@ -2054,13 +2315,16 @@ export function BookingWizard() {
                     aria-hidden="true"
                   />
                   <span>
-                    Pengajuan baru tidak langsung mengunci slot ruangan hingga konfirmasi booking diterbitkan.
+                    Pengajuan baru tidak langsung mengunci slot ruangan hingga konfirmasi booking diterbitkan oleh pengelola.
                   </span>
                 </div>
               </div>
             </Card>
           </div>
         </aside>
+      </div>
+        </>
+      )}
       </div>
     </div>
   );

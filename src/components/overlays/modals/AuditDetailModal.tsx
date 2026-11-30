@@ -147,6 +147,17 @@ export function AuditDetailModal({
                 value: entry.entity_ref,
                 monospace: true,
               },
+              ...(entry.revision_id || entry.revision_number
+                ? [
+                    {
+                      label: 'Revisi Terkait',
+                      value: entry.revision_number
+                        ? `Versi ${entry.revision_number} (${entry.revision_id ?? '—'})`
+                        : (entry.revision_id ?? '—'),
+                      monospace: true,
+                    },
+                  ]
+                : []),
               {
                 label: 'Aksi Tercatat',
                 value: entry.action,

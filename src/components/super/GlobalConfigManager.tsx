@@ -82,6 +82,7 @@ function buildPublicContentDraft(cfg: GlobalConfig): PublicContentDraft {
     privacyNoticeVersion: cfg.privacy_notice_version,
     enablePublicTrackingSummary: cfg.enable_public_tracking_summary,
     officialContactLabel:
+      cfg.official_contact_label ??
       'Layanan Peminjaman Ruang Kampus (Ditmawa & LOGAS/ASUS)',
   };
 }
@@ -240,6 +241,16 @@ export function GlobalConfigManager() {
         after: publicDraft.enablePublicTrackingSummary ? 'Aktif' : 'Nonaktif',
       });
     }
+    const prevContact =
+      config.official_contact_label ??
+      'Layanan Peminjaman Ruang Kampus (Ditmawa & LOGAS/ASUS)';
+    if (publicDraft.officialContactLabel.trim() !== prevContact) {
+      diffs.push({
+        field: 'Label kontak resmi layanan',
+        before: prevContact,
+        after: publicDraft.officialContactLabel.trim(),
+      });
+    }
     return diffs;
   }, [config, publicDraft]);
 
@@ -366,6 +377,7 @@ export function GlobalConfigManager() {
           privacy_notice_version: publicDraft.privacyNoticeVersion.trim(),
           enable_public_tracking_summary:
             publicDraft.enablePublicTrackingSummary,
+          official_contact_label: publicDraft.officialContactLabel.trim(),
           expected_version: config.version,
         });
         setConfig(res.data);
@@ -421,7 +433,7 @@ export function GlobalConfigManager() {
           </h1>
           <p className="max-w-[72ch] text-[14px] leading-[22px] text-[var(--text-secondary)]">
             Kelola master fasilitas &amp; kategori kegiatan, aturan bawaan
-            global, versi persetujuan publik, serta informasi status simulasi.
+            global, versi persetujuan publik, serta informasi status layanan.
           </p>
         </div>
 
@@ -446,7 +458,7 @@ export function GlobalConfigManager() {
           { value: 'master', label: 'Kategori & Fasilitas' },
           { value: 'policy', label: 'Policy Global' },
           { value: 'public-content', label: 'Konten Publik' },
-          { value: 'demo', label: 'Mode Demo' },
+          { value: 'demo', label: 'Status Layanan' },
         ]}
       />
 
@@ -746,9 +758,12 @@ export function GlobalConfigManager() {
             <TextInput
               label="Label kontak resmi layanan"
               value={publicDraft.officialContactLabel}
-              readOnly
-              disabled
-              helperText="Ditampilkan pada halaman panduan dan bantuan akses pemohon."
+              onChange={(e) =>
+                setPublicDraft((p) =>
+                  p ? { ...p, officialContactLabel: e.target.value } : p,
+                )
+              }
+              helperText="Ditampilkan pada halaman panduan dan modal bantuan akses pemohon."
             />
 
             <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--slate-50)] px-4 py-3">
@@ -787,7 +802,7 @@ export function GlobalConfigManager() {
 
       {!loading && config && activeTab === 'demo' ? (
         <SectionCard
-          title="Informasi Lingkungan Simulasi (Hanya Baca)"
+          title="Informasi Lingkungan Layanan (Hanya Baca)"
           description="Metadata teknis lingkungan aplikasi saat ini. Panel ini bersifat informasional murni dan tidak menyediakan kontrol reset atau manipulasi status."
           action={
             <ToneBadge tone="info" icon="Info" label="Mode Hanya Baca" />
@@ -796,8 +811,8 @@ export function GlobalConfigManager() {
           <div className="space-y-4">
             <AlertBanner
               tone="info"
-              title="Simulasi terisolasi pada browser"
-              description="AlurRuang berjalan dengan data sintetis lokal untuk memperagakan alur tata kelola dan operasional tanpa terhubung ke server SSO, surel, atau basis data produksi."
+              title="Penyimpanan lokal terisolasi pada browser"
+              description="AlurRuang mengelola sesi dan status operasional secara lokal di browser untuk kelancaran layanan tata kelola ruangan."
             />
 
             <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface)] p-4">
@@ -805,12 +820,12 @@ export function GlobalConfigManager() {
                 columns={2}
                 items={[
                   {
-                    label: 'Status Mode Simulasi',
+                    label: 'Status Lingkungan',
                     value: (
                       <ToneBadge
                         tone="info"
                         icon="Info"
-                        label="Aktif · Simulasi Frontend Lokal"
+                        label="Aktif · Mode Lokal WIB"
                       />
                     ),
                   },

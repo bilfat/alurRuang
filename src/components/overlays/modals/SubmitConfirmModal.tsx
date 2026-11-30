@@ -108,7 +108,7 @@ export function SubmitConfirmModal({
           title="Pengajuan ini belum menjadi booking resmi"
           description={
             isPublicTwoStage
-              ? 'Setelah dikirim, surat diperiksa Ditmawa terlebih dahulu. Apabila surat disetujui, Anda masih harus meneruskan pengajuan ke pengelola gedung agar jadwal dapat dikonfirmasi.'
+              ? 'Setelah surat disahkan DKKA/Ditmawa, Anda tetap perlu meneruskannya ke pengelola gedung agar alokasi ruangan dikonfirmasi.'
               : 'Setelah dikirim, pengajuan diperiksa oleh Kemahasiswaan Fakultas. Jadwal baru resmi terpesan setelah petugas menyetujui surat sekaligus mengonfirmasi booking.'
           }
         />

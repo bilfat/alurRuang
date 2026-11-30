@@ -327,7 +327,12 @@ describe('Public & Admin shells, MobileFilterDrawer, and A02 hash token strippin
       'aria-current',
       'page',
     );
-    expect(screen.getByText('Prototipe — Mode Simulasi')).toBeInTheDocument();
+    expect(screen.getByText('Portal Terpadu Kampus · WIB')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Masuk' })).toHaveAttribute(
+      'href',
+      '/admin/login',
+    );
+    expect(screen.queryByText(/Masuk Mahasiswa/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/\b(P01|M30|A01|S01)\b/)).not.toBeInTheDocument();
   });
 
@@ -516,6 +521,9 @@ describe('Public & Admin shells, MobileFilterDrawer, and A02 hash token strippin
       name: /Ditmawa/i,
     });
     expect(ditmawaBtn).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Mahasiswa \(UKM\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Mahasiswa \(Ormawa\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Mahasiswa Mandiri/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /LOGAS \/ ASUS/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /LOGAS \(GSG\)/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Admin Fakultas \(FIF\)/i })).toBeInTheDocument();
@@ -529,5 +537,38 @@ describe('Public & Admin shells, MobileFilterDrawer, and A02 hash token strippin
     });
     const me = await api.auth.getMe();
     expect(me.data.role).toBe('DITMAWA');
+    await api.auth.logout();
+  });
+
+  it('authenticates student role cleanly from /admin/login quick-access and updates student session', async () => {
+    await api.auth.logout();
+    window.history.replaceState(null, '', '/admin/login');
+    render(
+      <ClientBootstrap>
+        <AdminLoginPage />
+      </ClientBootstrap>,
+    );
+
+    const ukmBtn = await screen.findByRole('button', {
+      name: /Mahasiswa \(UKM\)/i,
+    });
+    fireEvent.click(ukmBtn);
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/');
+    });
+    const student = await api.auth.getStudentDemoSession();
+    expect(student?.id).toBe('student-sim-ukm');
+
+    cleanup();
+    render(
+      <ClientBootstrap>
+        <PublicNavbar />
+      </ClientBootstrap>,
+    );
+    expect(
+      await screen.findByRole('link', { name: 'Riwayat Pengajuan' }),
+    ).toHaveAttribute('href', '/lacak');
+    await api.auth.logoutStudentDemo();
   });
 });

@@ -31,7 +31,7 @@ export function PublicFooter() {
               kampus.
             </p>
             <p className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-1 text-[12px] font-semibold text-[var(--text-secondary)]">
-              Prototipe — Mode Simulasi
+              Portal Terpadu Kampus · WIB
             </p>
           </div>
 
@@ -112,9 +112,8 @@ export function PublicFooter() {
 
         <div className="mt-8 border-t border-[var(--border-subtle)] pt-5 text-[13px] leading-[20px] text-[var(--text-secondary)]">
           <p>
-            Seluruh jadwal, ruangan, dan status dalam lingkungan ini merupakan
-            data simulasi lokal (zona waktu WIB / Asia/Jakarta) dan bukan
-            layanan peminjaman resmi institusi.
+            Seluruh jadwal ruangan, status persetujuan, dan pelacakan pengajuan
+            mengacu pada zona waktu resmi WIB (Asia/Jakarta).
           </p>
         </div>
       </div>

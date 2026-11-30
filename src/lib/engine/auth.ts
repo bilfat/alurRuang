@@ -2,12 +2,78 @@
 // single-use activation tokens, and sliding-window rate limiting.
 // PRD Ref: A01–A04, B11, B12, M05, M07, M26, M27, M38, §19.1; Design Ref: §5.2
 
-import type { AdminAccount, RoleCode } from '@/types/domain';
+import type { AdminAccount, RoleCode, StudentSimProfile } from '@/types/domain';
 import type { AlurRuangDb } from './db';
 import { ApiClientError } from '@/lib/api/client';
 
 export const ADMIN_SESSION_COOKIE_NAME = 'alurruang_admin_session';
 export const GUEST_SESSION_STORAGE_KEY = 'alurruang:guest-session:v1';
+export const STUDENT_SIM_STORAGE_KEY = 'alurruang:student-sim:v1';
+
+export const STUDENT_DEMO_PROFILES: StudentSimProfile[] = [
+  {
+    id: 'student-sim-ukm',
+    full_name: 'Citra Dewi',
+    identity_number: '1301220401',
+    email: 'citra.dewi@simulasi.kampus.id',
+    affiliation_kind: 'UKM',
+    organization_name: 'UKM Fotografi Lensa Kampus',
+    origin_unit_id: 'UNIT_UNIVERSITAS',
+    affiliation_label: 'Pengurus UKM',
+    mode_label: 'SIMULASI_MAHASISWA',
+  },
+  {
+    id: 'student-sim-ormawa',
+    full_name: 'Bayu Pratama',
+    identity_number: '1301220101',
+    email: 'bayu.pratama@simulasi.kampus.id',
+    affiliation_kind: 'ORMAWA',
+    organization_name: 'Dewan Perwakilan Mahasiswa',
+    origin_unit_id: 'unit-fif',
+    affiliation_label: 'Pengurus Ormawa / Himpunan',
+    mode_label: 'SIMULASI_MAHASISWA',
+  },
+  {
+    id: 'student-sim-mandiri',
+    full_name: 'Rafi Pratama',
+    identity_number: '1301229999',
+    email: 'rafi.mandiri@simulasi.kampus.id',
+    affiliation_kind: 'MAHASISWA_MANDIRI',
+    affiliation_label: 'Mahasiswa Mandiri (Tanpa Afiliasi)',
+    mode_label: 'SIMULASI_MAHASISWA',
+  },
+];
+
+export function readStudentDemoSession(): StudentSimProfile | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(STUDENT_SIM_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StudentSimProfile>;
+    if (!parsed.id || parsed.mode_label !== 'SIMULASI_MAHASISWA') return null;
+    return parsed as StudentSimProfile;
+  } catch {
+    return null;
+  }
+}
+
+export function writeStudentDemoSession(profile: StudentSimProfile): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STUDENT_SIM_STORAGE_KEY, JSON.stringify(profile));
+  } catch {
+    // Ignore restricted localStorage
+  }
+}
+
+export function clearStudentDemoSession(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(STUDENT_SIM_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+}
 
 export interface AdminCredentialRecord {
   account_id: string;

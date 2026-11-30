@@ -253,7 +253,7 @@ describe('PrivateDetailView (P09) — separated Info Blue ACC vs Success Green C
     // Never mislabel ACC as booked
     expect(screen.queryByText(/Peminjaman berhasil/i)).not.toBeInTheDocument();
     expect(
-      screen.getByText(/Surat disetujui\. Peminjaman belum dikonfirmasi/i),
+      screen.getByText(/Surat telah disahkan\. Alokasi ruangan belum dikonfirmasi oleh ASUS/i),
     ).toBeInTheDocument();
 
     const submitBuildingLink = screen.getByRole('link', {
@@ -467,10 +467,10 @@ describe('Fix Round 1 — P09 timeline/CTA priority, P12 self-service validation
     const timeline = screen.getByRole('list', { name: 'Riwayat tahapan' });
     const textOrder = timeline.textContent ?? '';
     const idxCreated = textOrder.indexOf('Pengajuan diterima sistem');
-    const idxLetter = textOrder.indexOf('Surat disetujui Ditmawa');
+    const idxLetter = textOrder.indexOf('Surat disahkan DKKA/Ditmawa');
     const idxSubmitted = textOrder.indexOf('Diteruskan ke pengelola gedung');
     const idxConfirmed = textOrder.indexOf(
-      'Booking dikonfirmasi pengelola gedung',
+      'Booking dikonfirmasi ASUS/pengelola gedung',
     );
     expect(idxCreated).toBeGreaterThanOrEqual(0);
     expect(idxLetter).toBeGreaterThan(idxCreated);

@@ -136,19 +136,31 @@ export function FacilityCard({
       return <Skeleton className="h-6 w-28 rounded-full" />;
     }
     if (slotStatus.state === 'AVAILABLE') {
-      return <ToneBadge tone="success" icon="Check" label="Tersedia pada slot" />;
+      return (
+        <ToneBadge
+          tone="success"
+          icon="Check"
+          label="Tersedia pada slot"
+        />
+      );
     }
     if (slotStatus.state === 'PENDING') {
       return (
         <ToneBadge
           tone="warning"
           icon="TriangleAlert"
-          label={`Ada pengajuan (${slotStatus.pendingCount ?? 1})`}
+          label={`Ada permintaan pending (${slotStatus.pendingCount ?? 1})`}
         />
       );
     }
     if (slotStatus.state === 'CONFIRMED') {
-      return <ToneBadge tone="danger" icon="CalendarX2" label="Terpesan" />;
+      return (
+        <ToneBadge
+          tone="danger"
+          icon="CalendarX2"
+          label="Sudah dikonfirmasi"
+        />
+      );
     }
     if (slotStatus.state === 'BLOCKED') {
       return (
@@ -181,6 +193,8 @@ export function FacilityCard({
           <img
             src={facility.photo_url}
             alt={facility.photo_alt || facility.name}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover"
           />
         ) : (
@@ -256,7 +270,7 @@ export function FacilityCard({
 
         <p className="mt-auto pt-1 text-[12px] leading-[18px] text-[var(--text-secondary)]">
           {isPublic
-            ? 'Alur 2 tahap: ACC Ditmawa lalu konfirmasi gedung'
+            ? 'Alur 2 tahap: pengesahan DKKA/Ditmawa lalu konfirmasi ASUS'
             : `Alur 1 tahap: konfirmasi langsung ${facility.owner_unit_name || 'fakultas'}`}
         </p>
 

@@ -45,6 +45,7 @@ export interface RecoveryPreviewResult {
   approval_impact: ApprovalImpactKind;
   route_transition: RouteTransitionKind;
   approval_impact_summary: string;
+  neutral_document_notice: string;
   document_impacts: RecoveryDocumentImpact[];
   missing_required_documents: Array<{ kind: string; label: string }>;
   before: {
@@ -88,6 +89,7 @@ export function computeRecoveryImpact(
     participant_count: app.participant_count,
     required_amenities: app.required_amenities,
     applicant_category: app.applicant.category,
+    origin_unit_id: app.applicant.origin_unit_id,
     exclude_application_id: app.id,
     skip_lead_time_check: true,
   });
@@ -198,12 +200,18 @@ export function computeRecoveryImpact(
     .filter((req) => req.required && req.stage === 'INITIAL' && !existingKinds.has(req.kind))
     .map((req) => ({ kind: req.kind, label: req.label }));
 
+  const neutral_document_notice =
+    sameRoom && sameTime && sameOwner && sameFacilityType
+      ? 'Tidak ada perubahan materiil sehingga status dokumen tetap terjaga.'
+      : 'Perlu peninjauan dokumen: perubahan jadwal atau ruangan membuat persetujuan versi sebelumnya tidak otomatis berlaku. Ketentuan koreksi, paraf ulang, atau surat baru mengikuti pemeriksaan petugas DKKA/Ditmawa dan ASUS.';
+
   return {
     feasible: validation.feasible,
     validation_errors: validation.reasons,
     approval_impact,
     route_transition,
     approval_impact_summary,
+    neutral_document_notice,
     document_impacts,
     missing_required_documents,
     before: {
@@ -525,6 +533,8 @@ export function executeApplicationRecovery(
     action: 'APPLICATION_RECOVERED',
     entity_type: 'APPLICATION',
     entity_ref: app.reference,
+    revision_id: newRevId,
+    revision_number: newRevNumber,
     unit_id: app.owner_unit_id,
     unit_name: app.owner_unit_name,
     outcome: 'SUCCESS',

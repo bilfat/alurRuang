@@ -9,6 +9,7 @@ import type {
   Building,
   CalendarEntry,
   ConflictGroup,
+  ConsultationInquiry,
   GlobalConfig,
   OptimizationJob,
   Room,
@@ -31,7 +32,7 @@ import { createSeedDb } from './seed';
 import { recalculateConflicts } from './state-machine';
 
 export const DB_STORAGE_KEY = 'alurruang:db:v1';
-export const DB_SCHEMA_VERSION = 1;
+export const DB_SCHEMA_VERSION = 2;
 export const SYNC_CHANNEL_NAME = 'alurruang-sync';
 
 export interface TempUploadRecord {
@@ -88,6 +89,7 @@ export interface AlurRuangDb {
   idempotencyRecords: IdempotencyRecord[];
   rateLimits: RateLimitBucket[];
   historicalUnitExposures: HistoricalUnitExposure[];
+  consultationInquiries: ConsultationInquiry[];
   sequenceCounters: {
     applicationRef: number;
   };
@@ -96,6 +98,7 @@ export interface AlurRuangDb {
 type DbListener = () => void;
 
 const listeners = new Set<DbListener>();
+const remoteSyncListeners = new Set<DbListener>();
 let cachedDb: AlurRuangDb | null = null;
 let syncChannel: BroadcastChannel | null = null;
 let syncInitialized = false;
@@ -118,6 +121,16 @@ function notifyListeners(): void {
   }
 }
 
+function notifyRemoteSyncListeners(): void {
+  for (const listener of remoteSyncListeners) {
+    try {
+      listener();
+    } catch {
+      // Ignore subscriber failures
+    }
+  }
+}
+
 function initMultiTabSync(): void {
   if (syncInitialized) return;
   syncInitialized = true;
@@ -129,6 +142,7 @@ function initMultiTabSync(): void {
         if (event.data && event.data.type === 'DB_UPDATED') {
           cachedDb = loadFromStorageOrSeed();
           notifyListeners();
+          notifyRemoteSyncListeners();
         }
       };
     } catch {
@@ -141,6 +155,7 @@ function initMultiTabSync(): void {
       if (event.key === DB_STORAGE_KEY) {
         cachedDb = loadFromStorageOrSeed();
         notifyListeners();
+        notifyRemoteSyncListeners();
       }
     });
   }
@@ -185,7 +200,12 @@ function loadFromStorageOrSeed(): AlurRuangDb {
           Array.isArray(parsed.rooms) &&
           Array.isArray(parsed.applications)
         ) {
-          return parsed as AlurRuangDb;
+          return {
+            ...(parsed as AlurRuangDb),
+            consultationInquiries: Array.isArray(parsed.consultationInquiries)
+              ? parsed.consultationInquiries
+              : [],
+          };
         }
       }
     } catch {
@@ -221,6 +241,14 @@ export function subscribeDb(listener: DbListener): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
+  };
+}
+
+export function subscribeRemoteSync(listener: DbListener): () => void {
+  initMultiTabSync();
+  remoteSyncListeners.add(listener);
+  return () => {
+    remoteSyncListeners.delete(listener);
   };
 }
 
